@@ -1,5 +1,6 @@
 "use client";
 
+import { queueQuestion } from "@/lib/quranexa/compose";
 import Link from "next/link";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -93,7 +94,7 @@ export function Home({
   const ask = (event: React.FormEvent) => {
     event.preventDefault();
     if (question.trim().length >= 2)
-      router.push(`/${locale}/ask?q=${encodeURIComponent(question.trim())}`);
+      router.push(`/${locale}/ask?draft=${queueQuestion(question.trim())}`);
   };
 
   return (

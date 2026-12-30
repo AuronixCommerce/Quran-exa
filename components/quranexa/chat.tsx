@@ -1,5 +1,6 @@
 'use client';
 
+import {takeQuestion} from '@/lib/quranexa/compose';
 import Link from 'next/link';
 import {useEffect,useRef,useState} from 'react';
 import {
@@ -49,7 +50,7 @@ type Turn={
 };
 
 export function Chat({initialQuestion='',context}:{initialQuestion?:string;context?:Source|null}){
-  const {locale,d,prefs,setPrefs,items,save,signedIn}=useQ();
+  const {locale,d,prefs,setPrefs,items,save,signedIn,ready}=useQ();
   const [remaining,setRemaining]=useState<number|null>(null);
   const [animated,setAnimated]=useState(false);
   const [question,setQuestion]=useState(initialQuestion);
@@ -71,6 +72,26 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
   const bottom=useRef<HTMLDivElement>(null);
   const follow=useRef(true);
   const restored=useRef(false);
+
+  const queued=useRef('');
+  useEffect(()=>{
+    if(initialQuestion||context)return;
+    const url=new URL(window.location.href);
+    const text=takeQuestion(url.searchParams.get('draft'));
+    if(!text)return;
+    restored.current=true;
+    queued.current=text;
+    setQuestion(text);
+    url.searchParams.delete('draft');
+    window.history.replaceState(window.history.state,'',url.pathname+url.search);
+  },[initialQuestion,context]);
+
+  useEffect(()=>{
+    if(!queued.current||question!==queued.current||!ready||(!signedIn&&remaining===null)||busy)return;
+    const text=queued.current;
+    queued.current='';
+    void send(text);
+  },[question,ready,signedIn,remaining,busy]);
 
   const chats=items
     .filter(x=>x.kind==='chat'&&x.value?.title?.toLowerCase().includes(search.toLowerCase()))
@@ -144,6 +165,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
   async function send(q=question,regenerate=false){
     const trimmed=q.trim();
     if(trimmed.length<2||busy)return;
+    queued.current='';
     if(!signedIn&&remaining===null){toast(d.loading);return;}
     if(!signedIn&&remaining===0){toast(d.quotaReached);return;}
 
@@ -458,7 +480,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
             rows={2}
             dir="auto"
             value={question}
-            onChange={event=>setQuestion(event.target.value)}
+            onChange={event=>{queued.current='';setQuestion(event.target.value)}}
             aria-label={d.question}
             placeholder={d.askHint}
             onKeyDown={event=>{
