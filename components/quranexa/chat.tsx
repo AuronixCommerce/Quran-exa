@@ -8,6 +8,7 @@ import {
   Copy,
   Flag,
   History,
+  ArrowUpRight,
   LoaderCircle,
   Pencil,
   Plus,
@@ -66,6 +67,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
   const [newName,setNewName]=useState('');
 
   const abort=useRef<AbortController|null>(null);
+  const composer=useRef<HTMLTextAreaElement>(null);
   const bottom=useRef<HTMLDivElement>(null);
   const follow=useRef(true);
   const restored=useRef(false);
@@ -95,7 +97,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
   },[]);
 
   useEffect(()=>{
-    if(follow.current)bottom.current?.scrollIntoView({behavior:'smooth',block:'end'});
+    if(turns.length&&follow.current)bottom.current?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'end'});
   },[turns,busy]);
 
   useEffect(()=>()=>abort.current?.abort(),[]);
@@ -329,9 +331,9 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
 
       {!turns.length&&(
         <div className="chat-welcome">
-          <span className="chat-emblem"><Sparkles size={33} strokeWidth={1.4}/></span>
-          <p className="eyebrow">Quran - Exa</p>
-          <h1>{d.ask}</h1>
+          <span className="chat-emblem"><span className="seal"/></span>
+          <p className="eyebrow" dir="ltr">Auronix Intelligence</p>
+          <h1>{locale==='en'?'What would you like to explore?':locale==='ur'?'آپ کیا جاننا چاہتے ہیں؟':'ماذا تود أن تستكشف؟'}</h1>
           <p>{d.sourceNote}</p>
           <div className="prompt-grid">
             {[
@@ -340,8 +342,8 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
               ['hadith',locale==='en'?'Which Hadith discusses intentions?':locale==='ur'?'نیت کے بارے میں حدیث':'حديث عن النية'],
               ['simple',locale==='en'?'Explain Quran 2:255':locale==='ur'?'آیت 2:255 کی وضاحت کریں':'اشرح الآية 2:255'],
             ].map(([nextMode,prompt])=>(
-              <button key={nextMode} onClick={()=>{setMode(nextMode);setQuestion(prompt)}}>
-                <BookOpen size={18}/><span>{prompt}</span><ArrowUp size={16}/>
+              <button key={nextMode} onClick={()=>{setMode(nextMode);setQuestion(prompt);composer.current?.focus()}}>
+                <BookOpen size={18}/><span>{prompt}</span><ArrowUpRight size={16}/>
               </button>
             ))}
           </div>
@@ -354,7 +356,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
             <div className="user-message" dir="auto">{turn.question}</div>
             <div className="assistant-message">
               <div className="assistant-label"><Sparkles size={19}/> Quran - Exa <span>{d.explanation}</span></div>
-              {turn.error&&<div className="notice">{turn.error}</div>}
+              {turn.error&&<div className="notice">{turn.error} {index===turns.length-1&&<button type="button" className="text-link" disabled={busy} onClick={()=>send(turn.question,true)}><RotateCcw size={15}/>{d.regenerate}</button>}</div>}
               {turn.answer&&(
                 <>
                   <div lang={turn.answer.language} dir={turn.answer.language==='en'?'ltr':'rtl'}>
@@ -428,7 +430,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
 
                   <div className="followups">
                     {(turn.answer.suggestions||[]).map(suggestion=>(
-                      <button disabled={busy} key={suggestion} onClick={()=>setQuestion(suggestion)}>{suggestion}</button>
+                      <button disabled={busy} key={suggestion} onClick={()=>{setQuestion(suggestion);composer.current?.focus()}}>{suggestion}</button>
                     ))}
                   </div>
                 </>
@@ -439,8 +441,8 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
         ))}
       </div>
 
-      {busy&&<div className="chat-loading" role="status"><LoaderCircle size={18} className="spin"/>{d.loading}</div>}
-      <div ref={bottom}/>
+      {busy&&<div className="chat-loading" role="status"><span className="orbit" aria-hidden="true"><i/><i/><i/></span>{locale==='en'?'Checking sources':locale==='ur'?'حوالے دیکھے جا رہے ہیں':'جارٍ التحقق من المصادر'}</div>}
+      <div ref={bottom} className="scroll-anchor"/>
 
       <div className="composer-wrap">
         {attached&&(
@@ -450,7 +452,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
           </div>
         )}
         <form className="composer" onSubmit={event=>{event.preventDefault();send()}}>
-          <textarea
+          <textarea ref={composer}
             maxLength={1800}
             minLength={2}
             rows={2}
@@ -500,7 +502,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
             )}
           </div>
         </form>
-        <p className="composer-note"><ShieldCheck size={13}/>{d.sourceNote}</p>
+        <p className="composer-note"><ShieldCheck size={13}/><bdi>Auronix Intelligence</bdi> · {d.sourceNote}</p>
         {!signedIn&&(
           <div className="guest-chat-note">
             <p>{d.guestChatNote}</p>

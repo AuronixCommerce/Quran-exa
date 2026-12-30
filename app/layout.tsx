@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./ui.css";
+import "./sakinah.css";
 
 export const metadata: Metadata = {
   title: "Quran - Exa — Ask. Read. Understand.",
@@ -8,9 +9,9 @@ export const metadata: Metadata = {
     "google": "notranslate",
   },
   icons: {
-    icon: "/brand/quranexa-logo.png",
-    shortcut: "/brand/quranexa-logo.png",
-    apple: "/brand/quranexa-logo.png",
+    icon: "/brand/rosette.svg",
+    shortcut: "/brand/rosette.svg",
+    apple: "/brand/rosette.svg",
   },
 };
 

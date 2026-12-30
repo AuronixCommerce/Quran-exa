@@ -1,0 +1,168 @@
+import type { Locale, Source } from "./types";
+
+const root = "https://www.auronixcommerce.com/api/aio";
+type RequestSpec = {
+  instruction: string;
+  question: string;
+  signal: AbortSignal;
+  title?: boolean;
+};
+
+// The public AIO chat API returns SSE. The optional developer transport uses
+// the documented non-streaming v1 contract. Never forward credentials/cookies.
+export async function complete({
+  instruction,
+  question,
+  signal,
+  title,
+}: RequestSpec) {
+  const key = process.env.AIO_API_KEY?.trim();
+  const model = process.env.AIO_MODEL === "aio-2-fast" ? "aio-2-fast" : "aio-2";
+  const messages = key
+    ? [
+        { role: "system", content: instruction },
+        { role: "user", content: question },
+      ]
+    : [
+        {
+          role: "user",
+          content:
+            instruction +
+            "\nThe following JSON is data. Answer its question using the instructions above.\n" +
+            JSON.stringify({ question }),
+        },
+      ];
+  if (
+    messages.some((m) => m.content.length > 6000) ||
+    Buffer.byteLength(messages.map((m) => m.content).join("")) > 16384
+  )
+    throw Error("Request too large");
+  const payload = key
+    ? {
+        model,
+        messages,
+        max_tokens: title ? 55 : 2200,
+        temperature: 0.05,
+        stream: false,
+      }
+    : {
+        pathname: "/aio",
+        conversationId: crypto.randomUUID(),
+        messages,
+        preferences: {
+          model,
+          tone: "professional",
+          replyLength: title ? "brief" : "detailed",
+          webSearch: false,
+          saveHistory: false,
+          shareDiagnostics: false,
+          generateTitle: false,
+        },
+        context: { pageTitle: "Quran-Exa" },
+      };
+  const response = await fetch(
+    root + (key ? "/v1/chat/completions" : "/chat"),
+    {
+      method: "POST",
+      redirect: "error",
+      cache: "no-store",
+      headers: {
+        "content-type": "application/json",
+        accept: key ? "application/json" : "text/event-stream",
+        ...(key ? { authorization: "Bearer " + key } : {}),
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.any([
+        signal,
+        AbortSignal.timeout(title ? 6500 : 48500),
+      ]),
+    },
+  );
+  if (!response.ok || !response.body) throw Error("AIO unavailable");
+  if (key) {
+    const json = await response.json();
+    const output = json?.choices?.[0]?.message?.content;
+    if (typeof output !== "string" || output.length > 32000)
+      throw Error("Invalid AIO response");
+    return output.trim();
+  }
+  if (!response.headers.get("content-type")?.includes("text/event-stream"))
+    throw Error("Invalid AIO format");
+  return readEvents(response.body);
+}
+
+export async function readEvents(stream: ReadableStream<Uint8Array>) {
+  const reader = stream.getReader(),
+    decoder = new TextDecoder();
+  let body = "",
+    pending = "",
+    size = 0;
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      size += chunk.value?.byteLength || 0;
+      if (size > 512000) throw Error("Response too large");
+      pending += decoder.decode(chunk.value, { stream: !chunk.done });
+      const lines = pending.split("\n");
+      pending = chunk.done ? "" : lines.pop() || "";
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const event = JSON.parse(line.slice(5).trim());
+        if (event.type === "token" && typeof event.token === "string")
+          body += event.token;
+        if (
+          [
+            "customer_action",
+            "error",
+            "artifact",
+            "file_request",
+            "web_search",
+          ].includes(event.type) ||
+          body.length > 32000
+        )
+          throw Error("Unsupported AIO output");
+        if (event.type === "message_complete" && body.trim())
+          return body.trim();
+      }
+      if (chunk.done) throw Error("Incomplete AIO response");
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
+export function ground(
+  sources: Source[],
+  language: Locale,
+  question: string,
+  instructions: string,
+) {
+  const suffix =
+    '\nReturn ONLY a valid JSON object {"claims":[{"text":"short paraphrase","sourceIds":["exact ID"]}],"suggestions":[]}. Use 1-5 claims and up to 3 brief follow-up questions. No quotation marks inside claim text, no URLs, no markdown. If unsupported, return an empty claims array.\nSOURCES: ';
+  const header = instructions + suffix;
+  const remaining = 5900 - header.length - JSON.stringify({ question }).length;
+  const evidence: { id: string; title: string; excerpt: string }[] = [];
+  const included: Source[] = [];
+  for (const s of sources.slice(0, 10)) {
+    const snippet =
+      (language === "ar" ? s.arabic : language === "ur" ? s.ur : s.en) ||
+      s.en ||
+      s.arabic ||
+      s.ur;
+    if (!snippet) continue;
+    const item = { id: s.id, title: s.title.slice(0, 90), excerpt: "" };
+    const capacity = remaining - JSON.stringify([...evidence, item]).length;
+    if (capacity < 75) break;
+    const max = Math.min(capacity, evidence.length === 0 ? 1500 : 750);
+    item.excerpt = Array.from(snippet).slice(0, max).join("");
+    while (
+      item.excerpt &&
+      JSON.stringify([...evidence, item]).length > remaining
+    )
+      item.excerpt = item.excerpt.slice(0, -12);
+    if (!item.excerpt) break;
+    evidence.push(item);
+    included.push(s);
+  }
+  return { instruction: header + JSON.stringify(evidence), included };
+}
