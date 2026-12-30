@@ -58,7 +58,7 @@ export async function complete({
           shareDiagnostics: false,
           generateTitle: false,
         },
-        context: { pageTitle: "Quran-Exa" },
+        context: { pageTitle: "Quran -EXA" },
       };
   const response = await fetch(
     root + (key ? "/v1/chat/completions" : "/chat"),

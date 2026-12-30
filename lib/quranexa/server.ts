@@ -1,6 +1,6 @@
 export function database(): any {
   throw new Error(
-    "Quran - Exa persistent legacy database is not configured on this deployment.",
+    "Quran -EXA persistent legacy database is not configured on this deployment.",
   );
 }
 
@@ -39,7 +39,7 @@ export function sameOrigin(req: Request) {
 }
 export function fail(status = 500) {
   return Response.json(
-    { error: "Quran - Exa couldn’t complete this request. Please try again." },
+    { error: "Quran -EXA couldn’t complete this request. Please try again." },
     { status },
   );
 }

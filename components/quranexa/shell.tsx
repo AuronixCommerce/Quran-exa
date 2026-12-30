@@ -86,11 +86,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link
             href={"/" + locale}
             className="brand"
-            aria-label="Quran - Exa home"
+            aria-label="Quran -EXA home"
           >
             <span className="seal" />
             <bdi>
-              Quran<span>Exa</span>
+              Quran <span>-EXA</span>
             </bdi>
           </Link>
 
@@ -183,7 +183,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 side={locale === "en" ? "right" : "left"}
                 className="mobile-sheet"
               >
-                <SheetTitle>Quran-Exa</SheetTitle>
+                <SheetTitle>Quran -EXA</SheetTitle>
                 <div className="sheet-lang">
                   <Globe2 size={17} />
                   <Choice
@@ -266,7 +266,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href={"/" + locale} className="brand">
             <span className="seal" />
             <bdi>
-              Quran<span>Exa</span>
+              Quran <span>-EXA</span>
             </bdi>
           </Link>
           <span>{d.tagline}</span>
@@ -278,7 +278,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} Quran - Exa</span>
+          <span>© {new Date().getFullYear()} Quran -EXA</span>
           <span>{d.sourcePrivacy}</span>
         </div>
       </footer>

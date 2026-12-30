@@ -375,7 +375,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
           <div className="chat-turn" ref={index===turns.length-1?latestTurn:null} key={`${index}-${turn.question}`}>
             <div className="user-message" dir="auto">{turn.question}</div>
             <div className="assistant-message">
-              <div className="assistant-label"><Sparkles size={19}/> Quran - Exa <span>{d.explanation}</span></div>
+              <div className="assistant-label"><Sparkles size={19}/> Quran -EXA <span>{d.explanation}</span></div>
               {turn.error&&<div className="notice">{turn.error} {index===turns.length-1&&<button type="button" className="text-link" disabled={busy} onClick={()=>send(turn.question,true)}><RotateCcw size={15}/>{d.regenerate}</button>}</div>}
               {turn.answer&&(
                 <>
@@ -425,7 +425,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
                       onClick={async()=>{
                         const text=turn.answer!.claims.map(c=>c.text).join('\n\n');
                         try{
-                          if(navigator.share)await navigator.share({title:'Quran - Exa',text});
+                          if(navigator.share)await navigator.share({title:'Quran -EXA',text});
                           else{
                             await navigator.clipboard.writeText(text);
                             toast.success(d.copied);

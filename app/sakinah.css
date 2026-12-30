@@ -1199,7 +1199,7 @@ body footer {
     display: none;
   }
 }
-@media (max-width: 415px) {
+@media (max-width: 480px) {
   .language-picker {
     display: none;
   }
@@ -1307,4 +1307,15 @@ body footer {
   .chat-source-cards > div {
     scroll-margin-top: 142px;
   }
+}
+
+.brand bdi span {
+  font-style: normal;
+  font-size: .86em;
+  letter-spacing: -.03em;
+  font-weight: 600;
+}
+@media(max-width:360px){
+ .header-inner .brand{font-size:19px;gap:4px}
+ .header-inner .seal{width:30px}
 }

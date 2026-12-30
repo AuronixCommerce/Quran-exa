@@ -47,7 +47,7 @@ export function Home({
           hello: "A little closer, every day.",
           title: ["Ask. Read.", "Understand."],
           hint: "What's on your mind?",
-          ask: "Ask Quranexa",
+          ask: "Ask Quran -EXA",
           read: "Open the Quran",
           daily: "A moment to reflect",
         }
@@ -56,7 +56,7 @@ export function Home({
             hello: "ہر دن، کچھ اور قریب۔",
             title: ["پوچھیں۔ پڑھیں۔", "سمجھیں۔"],
             hint: "آپ کیا جاننا چاہتے ہیں؟",
-            ask: "قرآن ایکسا سے پوچھیں",
+            ask: "Quran -EXA سے پوچھیں",
             read: "قرآن پڑھیں",
             daily: "غور و فکر کا ایک لمحہ",
           }
@@ -64,7 +64,7 @@ export function Home({
             hello: "أقرب، كل يوم.",
             title: ["اسأل. اقرأ.", "افهم."],
             hint: "بماذا تفكر؟",
-            ask: "اسأل قرآن إكسا",
+            ask: "اسأل Quran -EXA",
             read: "اقرأ القرآن",
             daily: "لحظة للتأمل",
           };

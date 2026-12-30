@@ -3,8 +3,8 @@ import "./ui.css";
 import "./sakinah.css";
 
 export const metadata: Metadata = {
-  title: "Quran - Exa — Ask. Read. Understand.",
-  description: "Read the Quran in Arabic, English and Urdu. Explore source-grounded Islamic knowledge with Quran - Exa.",
+  title: "Quran -EXA — Ask. Read. Understand.",
+  description: "Read the Quran in Arabic, English and Urdu. Explore source-grounded Islamic knowledge with Quran -EXA.",
   other: {
     "google": "notranslate",
   },
