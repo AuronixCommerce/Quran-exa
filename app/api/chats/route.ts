@@ -8,12 +8,12 @@ const safe=(id:string)=>encodeURIComponent(id).replace(/\./g,'%2E');
 function fail(error:unknown){
   const message=error instanceof Error?error.message:'';
   if(message==='UNAUTHORIZED'||message.includes('auth/id-token')){
-    return NextResponse.json({error:'Quran - Exa Auth: Please sign in again.'},{status:401});
+    return NextResponse.json({error:'Quran -EXA Auth: Please sign in again.'},{status:401});
   }
   if(message.startsWith('Missing server configuration:')){
-    return NextResponse.json({error:'Quran - Exa chat sync is not configured yet.'},{status:503});
+    return NextResponse.json({error:'Quran -EXA chat sync is not configured yet.'},{status:503});
   }
-  return NextResponse.json({error:'Quran - Exa could not sync chats. Please try again.'},{status:500});
+  return NextResponse.json({error:'Quran -EXA could not sync chats. Please try again.'},{status:500});
 }
 
 function normalize(input:any):SavedChat|null{

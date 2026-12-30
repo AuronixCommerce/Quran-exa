@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./ui.css";
 import "./sakinah.css";
+import "./study.css";
 
 export const metadata: Metadata = {
   title: "Quran -EXA — Ask. Read. Understand.",

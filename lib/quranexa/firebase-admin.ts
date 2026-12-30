@@ -18,12 +18,12 @@ function namedApp(name:string,projectId:string,clientEmail:string,key:string,dat
   const existing=getApps().find(app=>app.name===name);
   if(existing)return existing;
   return initializeApp({
-    credential:cert({projectId,clientEmail,privateKey:key}),
+    projectId,credential:cert({projectId,clientEmail,privateKey:key}),
     ...(databaseURL?{databaseURL}:{}),
   },name);
 }
 
-function authApp(){
+export function authApp(){
   return namedApp(
     'quran-exa-auth-admin',
     required('FIREBASE_AUTH_PROJECT_ID'),

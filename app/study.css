@@ -1,0 +1,518 @@
+/* Identity, answer layout and scroll-linked motion */
+.login-word {
+  font: 600 22px/1.3 var(--display);
+  letter-spacing: -0.04em;
+  color: var(--primary);
+}
+.auth-card-head .login-mark {
+  width: 60px;
+  flex: none;
+}
+.auth-visual .auth-brand {
+  font: 600 25px/1.3 var(--display);
+}
+.auth-visual .auth-brand .seal {
+  filter: drop-shadow(0 0 1px #ffe6aa);
+}
+.auth-card .google-auth {
+  gap: 12px;
+  border: 1px solid var(--border);
+  min-height: 50px;
+}
+.exa-ai,
+.assistant-label .exa-ai {
+  display: inline-block;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  background: center/contain no-repeat url("/brand/exa-intelligence.svg");
+  border-radius: 0;
+  padding: 0;
+}
+.chat-emblem .exa-ai {
+  width: 70px;
+  height: 70px;
+  filter: drop-shadow(0 8px 16px #00372a25);
+}
+.chat-welcome .chat-emblem {
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 12px;
+}
+.chat-welcome h1 {
+  font-size: clamp(36px, 4vw, 52px);
+  text-wrap: balance;
+}
+.chat-turn .user-message {
+  background: var(--secondary);
+  color: var(--foreground);
+  border-radius: 21px 21px 5px 21px;
+  padding: 14px 20px;
+  line-height: 1.5;
+  max-width: min(85%, 62ch);
+}
+[dir="rtl"] .chat-turn .user-message {
+  border-radius: 21px 21px 21px 5px;
+}
+.chat-turn .assistant-message {
+  padding-block: 14px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.chat-turn .assistant-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 8px 0 20px;
+  font: 600 19px/1.3 var(--display);
+  color: var(--foreground);
+}
+.assistant-label small {
+  font: 500 12px/1.4 system-ui;
+  color: var(--muted-foreground);
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 10px;
+}
+.chat-turn .answer-claim p {
+  font: 400 17px/1.8 system-ui;
+  max-width: 70ch;
+  letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
+}
+.chat-turn .answer-claim:first-child p {
+  font: 400 clamp(21px, 2vw, 27px)/1.47 var(--display);
+  letter-spacing: -0.017em;
+  text-wrap: pretty;
+}
+.chat-turn .answer-claim p:is(:lang(ur), :lang(ar)) {
+  font-size: 21px;
+  line-height: 2.12;
+  letter-spacing: normal;
+}
+.chat-turn .answer-claim {
+  margin-block: 0 20px;
+}
+.chat-turn .citation-tags a,
+.source-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--primary);
+}
+.citation-tags a sup,
+.source-ribbon span {
+  display: inline-grid;
+  place-items: center;
+  position: static;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: 600 11px/1 system-ui;
+}
+.source-ribbon {
+  padding: 14px 18px 0;
+  flex-wrap: wrap;
+}
+.source-ribbon a:last-child:not(:nth-child(2)) {
+  margin-inline-start: auto;
+}
+.chat-source-cards > div {
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 16px;
+  background: var(--card);
+  min-width: 0;
+}
+.chat-source-cards > div .passage-card {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 12px 18px;
+  margin: 0;
+}
+.chat-source-cards > div:target {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.chat-source-cards .passage-card > div:first-child:has(a) {
+  display: none;
+}
+.chat-source-cards .passage-card p {
+  line-height: 1.7;
+}
+.answer-actions {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.answer-actions button {
+  border-color: transparent;
+  background: transparent;
+}
+.chat-turn .followups {
+  display: grid;
+  justify-items: stretch;
+  gap: 0;
+  max-width: 660px;
+}
+.chat-turn .followups button {
+  padding: 14px 4px;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--primary);
+}
+.online-tools,
+.online-tools button,
+.lookup-state,
+.chat-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.online-tools {
+  margin: 0 5px 8px;
+}
+.online-tools button {
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.online-tools button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.lookup-state {
+  margin: 12px 0;
+}
+.chat-loading {
+  padding: 10px 0 14px;
+}
+.chat-loading .exa-ai {
+  width: 23px;
+  height: 23px;
+}
+.ink-dot {
+  display: inline-block;
+  vertical-align: middle;
+  width: 0.38em;
+  height: 0.38em;
+  background: var(--primary);
+  margin-inline-start: 5px;
+  border-radius: 50%;
+}
+.staff,
+.staff-gate {
+  --panel: var(--card);
+  margin: 24px auto;
+  display: grid;
+  gap: 22px;
+  align-items: start;
+}
+.staff {
+  grid-template-columns: minmax(204px, 1fr) minmax(0, 3.7fr);
+  min-height: 55vh;
+  max-width: 1160px;
+}
+.staff > section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.staff aside,
+.staff article,
+.staff-gate,
+.staff details {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+.staff-gate {
+  max-width: 475px;
+  padding: clamp(20px, 4vw, 40px);
+}
+.staff-gate .seal {
+  width: 58px;
+}
+.staff-gate h1,
+.staff h1 {
+  font: 400 clamp(32px, 4vw, 44px)/1.1 var(--display);
+  letter-spacing: -0.035em;
+}
+.staff h2 {
+  font: 400 26px/1.35 var(--display);
+  margin: 32px 0 12px;
+}
+.staff aside {
+  position: sticky;
+  top: 100px;
+  padding: 14px;
+}
+.staff nav {
+  display: grid;
+  gap: 4px;
+  margin: 18px 0;
+}
+.staff button,
+.staff aside p,
+.staff-gate button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 14px;
+  cursor: pointer;
+  text-align: start;
+  font-size: 14px;
+}
+.staff button:hover,
+.staff button[aria-pressed="true"] {
+  background: var(--secondary);
+  color: var(--primary);
+}
+.staff article,
+.staff details,
+.staff-empty,
+.staff input {
+  margin-block: 12px;
+}
+.staff p,
+.staff small,
+.staff-gate p {
+  color: var(--muted-foreground);
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.staff details summary {
+  cursor: pointer;
+  color: var(--primary);
+}
+.staff form,
+.staff-gate form {
+  display: grid;
+  gap: 14px;
+  margin-top: 10px;
+}
+.staff :is(input, textarea, select),
+.staff-gate input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--foreground);
+  font: inherit;
+  background: var(--background);
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  display: block;
+  margin: 6px 0;
+}
+.staff label,
+.staff-gate label {
+  font-size: 15px;
+  font-weight: 550;
+  min-width: 0;
+}
+.staff :is(input, select, textarea),
+.staff-gate input {
+  font-size: 16px;
+  font-weight: 400;
+}
+.staff form button,
+.staff-gate form button {
+  justify-content: center;
+}
+.staff-line,
+.staff-stats {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.staff-line {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.staff-stats article {
+  flex: 1;
+  align-self: stretch;
+}
+.staff-stats strong {
+  display: block;
+  color: var(--primary);
+  font: 400 48px var(--display);
+}
+@media (max-width: 800px) {
+  .staff {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .staff aside {
+    position: static;
+  }
+  .staff nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 8px 0;
+  }
+  .staff aside button {
+    padding: 9px;
+    font-size: 13px;
+  }
+  .staff-stats article {
+    padding: 13px;
+  }
+  .chat-turn .answer-claim:first-child p {
+    font-size: 22px;
+  }
+  .online-tools button {
+    min-height: 40px;
+  }
+  .chat-welcome .chat-emblem {
+    width: 60px;
+    height: 60px;
+  }
+  .chat-emblem .exa-ai {
+    width: 54px;
+    height: 54px;
+  }
+}
+@media (max-height: 640px) {
+  .chat-page .composer-wrap {
+    position: relative;
+    bottom: auto;
+  }
+}
+@keyframes exa-enter {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes exa-surface {
+  from {
+    transform: scale(0.955) translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes exa-orbit {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes exa-ink {
+  50% {
+    transform: scale(0.72);
+    opacity: 0.68;
+  }
+}
+@keyframes exa-pan {
+  to {
+    translate: 0 7%;
+    scale: 1.055;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-emblem .exa-ai {
+    animation: exa-orbit 4s ease-in-out infinite;
+  }
+  .ink-dot,
+  .chat-loading .exa-ai {
+    animation: exa-ink 0.95s ease-in-out infinite;
+  }
+  .auth-card,
+  .staff > section,
+  .staff-gate,
+  .chat-turn .user-message,
+  .chat-source-cards,
+  .chat-turn .assistant-label,
+  .followups,
+  .mobile-sheet nav a,
+  .prompt-grid button,
+  .staff article {
+    animation: exa-enter 0.48s var(--ease) backwards;
+  }
+  .prompt-grid button:nth-child(2),
+  .staff article:nth-child(2) {
+    animation-delay: 65ms;
+  }
+  .prompt-grid button:nth-child(3) {
+    animation-delay: 130ms;
+  }
+  .prompt-grid button:nth-child(4) {
+    animation-delay: 195ms;
+  }
+  @supports (animation-timeline: view()) {
+    .shelf-grid > a,
+    .surah-card,
+    .collection-card,
+    .reader-passages > .passage-card,
+    .prose-panel,
+    .topic-tiles > a,
+    .ceo-message,
+    .settings-panel,
+    .history-card,
+    .section-heading,
+    .auth-visual {
+      animation: exa-surface linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 28%;
+    }
+    .horizon .vista:before {
+      animation:
+        arrive 2s var(--ease) both,
+        exa-pan linear both;
+      animation-timeline: auto, view();
+      animation-range:
+        normal,
+        exit 0% exit 100%;
+    }
+  }
+  @media (hover: hover) {
+    .staff button,
+    .chat-turn .followups button,
+    .brand .seal,
+    .answer-actions button,
+    .online-tools button,
+    .google-auth,
+    .source-ribbon a {
+      transition:
+        transform 0.28s var(--ease),
+        background-color 0.25s,
+        color 0.25s;
+    }
+    .brand:hover .seal {
+      transform: rotate(-8deg) scale(1.05);
+    }
+    .staff button:hover,
+    .answer-actions button:hover,
+    .google-auth:hover,
+    .online-tools button:hover {
+      transform: translateY(-2px);
+    }
+    .chat-turn .followups button:hover,
+    .source-ribbon a:hover {
+      transform: translateX(4px);
+    }
+  }
+}

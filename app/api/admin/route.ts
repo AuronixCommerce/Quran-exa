@@ -1,5 +1,151 @@
-import {z} from 'zod';import {adminIdentity} from '@/lib/quranexa/admin';import {database,fail,sameOrigin} from '@/lib/quranexa/server';import {library} from '@/lib/quranexa/corpus';import {catalog,tafsirEditions} from '@/lib/quranexa/corpus-core';
-export async function GET(){try{if(!await adminIdentity())return fail(403);const db=database();const [reports,changes]=await Promise.all([db.prepare('SELECT id,value,created_at FROM feedback ORDER BY created_at DESC LIMIT 100').all(),db.prepare('SELECT * FROM source_changes ORDER BY created_at DESC LIMIT 100').all()]);return Response.json({reports:reports.results.map((r:any)=>({...r,value:JSON.parse(r.value)})),changes:changes.results,catalog,tafsirEditions},{headers:{'Cache-Control':'private,no-store'}})}catch{return fail()}}
-const proposal=z.object({sourceId:z.string().max(150),correction:z.string().trim().min(5).max(6000),evidence:z.string().url().max(1000)}).strict();
-export async function POST(req:Request){try{if(!sameOrigin(req))return fail(403);const admin=await adminIdentity();if(!admin)return fail(403);const raw=await req.text();if(raw.length>10000)return fail(413);const p=proposal.safeParse(JSON.parse(raw));if(!p.success||!await library.source(p.data.sourceId))return fail(400);await database().prepare('INSERT INTO source_changes(id,source_id,proposed_by,status,payload,created_at) VALUES(?,?,?,\'pending\',?,?)').bind(crypto.randomUUID(),p.data.sourceId,admin,JSON.stringify(p.data),Date.now()).run();return Response.json({ok:true})}catch{return fail()}}
-export async function PATCH(req:Request){try{if(!sameOrigin(req))return fail(403);const admin=await adminIdentity();if(!admin)return fail(403);const raw=await req.text();if(raw.length>500)return fail(413);const p=z.object({id:z.string().uuid(),status:z.enum(['reviewed','rejected'])}).strict().safeParse(JSON.parse(raw));if(!p.success)return fail(400);const changed=await database().prepare('UPDATE source_changes SET status=?,reviewed_by=? WHERE id=? AND status=\'pending\' AND proposed_by<>? RETURNING id').bind(p.data.status,admin,p.data.id,admin).first();return changed?Response.json({ok:true}):fail(409)}catch{return fail()}}
+import { z } from "zod";
+import { adminIdentity, configured } from "@/lib/quranexa/admin";
+import { authApp } from "@/lib/quranexa/firebase-admin";
+import { getAuth } from "firebase-admin/auth";
+import { sameOrigin } from "@/lib/quranexa/server";
+import {
+  records,
+  addRecord,
+  decide,
+  events,
+  audit,
+} from "@/lib/quranexa/review";
+import { library } from "@/lib/quranexa/corpus";
+import { catalog, tafsirEditions } from "@/lib/quranexa/corpus-core";
+const reply = (value: object, status = 200) =>
+  Response.json(value, {
+    status,
+    headers: { "Cache-Control": "private,no-store", "X-Robots-Tag": "noindex" },
+  });
+const down = () => reply({ error: "Service unavailable" }, 503);
+const key = z.string().regex(/^[-_a-zA-Z0-9]{20}$/);
+export async function GET(req: Request) {
+  if (!configured()) return reply({ setup: true }, 503);
+  const actor = await adminIdentity();
+  if (!actor) return reply({}, 401);
+  const params = new URL(req.url).searchParams,
+    section = params.get("section") || "overview",
+    cursor = params.get("cursor") || undefined;
+  try {
+    if (section === "feedback" || section === "corrections") {
+      if (cursor && !key.safeParse(cursor).success) return reply({}, 400);
+      return reply({ actor, ...(await records(section, cursor)) });
+    }
+    if (section === "activity") return reply({ actor, items: await events() });
+    if (section === "users") {
+      if (cursor && cursor.length > 2048) return reply({}, 400);
+      const result = await getAuth(authApp()).listUsers(30, cursor);
+      return reply({
+        actor,
+        cursor: result.pageToken || null,
+        items: result.users.map((u) => ({
+          id: u.uid,
+          name: u.displayName,
+          email: u.email,
+          verified: u.emailVerified,
+          disabled: u.disabled,
+          created: u.metadata.creationTime,
+          last: u.metadata.lastSignInTime,
+        })),
+      });
+    }
+    if (section === "library")
+      return reply({
+        actor,
+        collections: catalog.map((c:{id:string;books:unknown[]}) => ({
+          name: c.id,
+          books: c.books.length,
+        })),
+        editions: Object.keys(tafsirEditions).length,
+      });
+    if (section !== "overview") return reply({}, 400);
+    const [reports, changes, logs, readers] = await Promise.all([
+      records("feedback").catch(() => null),
+      records("corrections").catch(() => null),
+      events().catch(() => null),
+      getAuth(authApp())
+        .listUsers(1)
+        .catch(() => null),
+    ]);
+    return reply({
+      actor,
+      auth: !!readers,
+      firestore: !!logs,
+      rtdb: !!reports && !!changes,
+      reports:
+        reports?.items.filter(
+          (x) => x.status !== "resolved" && x.data.type === "report",
+        ).length ?? null,
+      pending:
+        changes?.items.filter((x) => x.status === "pending").length ?? null,
+      items: logs?.slice(0, 6) ?? [],
+    });
+  } catch {
+    return down();
+  }
+}
+const proposal = z
+  .object({
+    sourceId: z
+      .string()
+      .trim()
+      .regex(/^[\w:.-]{1,150}$/),
+    correction: z.string().trim().min(5).max(6000),
+    evidence: z.string().url().startsWith("https://").max(1000),
+  })
+  .strict();
+const decision = z
+  .object({
+    kind: z.enum(["feedback", "corrections"]),
+    id: key,
+    status: z.enum([
+      "reviewed",
+      "rejected",
+      "new",
+      "investigating",
+      "resolved",
+    ]),
+    note: z.string().trim().max(1000),
+  })
+  .strict();
+async function write(req: Request) {
+  if (
+    !req.headers.get("origin") ||
+    !sameOrigin(req) ||
+    !req.headers.get("content-type")?.startsWith("application/json")
+  )
+    return reply({}, 403);
+  const uid = await adminIdentity();
+  if (!uid) return reply({}, 401);
+  const raw = await req.text();
+  if (raw.length > 10000) return reply({}, 413);
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return reply({}, 400);
+  }
+  try {
+    if (req.method === "POST") {
+      const p = proposal.safeParse(json);
+      if (!p.success || !(await library.source(p.data.sourceId)))
+        return reply({}, 400);
+      const id = await addRecord("corrections", uid, p.data);
+      return reply({
+        ok: true,
+        audited: await audit(uid, "Proposed correction", id),
+      });
+    }
+    const parsed = decision.safeParse(json);
+    if (!parsed.success) return reply({}, 400);
+    const { kind, id, status, note } = parsed.data;
+    if (!(await decide(kind, id, uid, status, note))) return reply({}, 409);
+    return reply({
+      ok: true,
+      audited: await audit(uid, kind + " · " + status, id),
+    });
+  } catch {
+    return down();
+  }
+}
+export { write as POST, write as PATCH };

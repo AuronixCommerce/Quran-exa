@@ -1,0 +1,1 @@
+{"rules":{".read":false,".write":false,"users":{"$uid":{".read":"auth != null && auth.uid === $uid","state":{".write":"auth != null && auth.uid === $uid"},"profile":{".write":"auth != null && auth.uid === $uid"}}}}}

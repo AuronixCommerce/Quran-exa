@@ -85,3 +85,30 @@ test("Homepage handoff accepts a matching draft only once", () => {
   assert.equal(takeQuestion(id), "private question");
   assert.equal(takeQuestion(id), "");
 });
+
+import { indexTerm, lookup } from "../lib/quranexa/lookup.ts";
+test("online lookup uses only a Quran topic and keeps free text local", async (t) => {
+  assert.equal(indexTerm("weather in Paris"), null);
+  assert.equal(indexTerm("patience https://example.org"), null);
+  assert.equal(indexTerm("صبر"), "patience");
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(
+      url,
+      "https://api.alquran.cloud/v1/search/patience/all/en.asad",
+    );
+    assert.equal(init.redirect, "error");
+    return Response.json({
+      data: {
+        matches: [
+          { surah: { number: 2 }, numberInSurah: 45, text: "ignored" },
+          { surah: { number: 999 }, numberInSurah: 1 },
+        ],
+      },
+    });
+  });
+  const result = await lookup(
+    "Quran on patience in my private situation",
+    new AbortController().signal,
+  );
+  assert.deepEqual(result.ids, ["quran:2:45"]);
+});

@@ -1,3 +1,494 @@
-'use client';
-import {useEffect,useState} from 'react';import {useQ} from './context';import {PageHead} from './controls';import {toast} from 'sonner';
-export function Admin(){const {locale,d}=useQ();const [data,setData]=useState<any>(null),[error,setError]=useState(false),[sourceId,setSourceId]=useState(''),[correction,setCorrection]=useState(''),[evidence,setEvidence]=useState(''),[busy,setBusy]=useState(false);const t=(en:string,ur:string,ar:string)=>locale==='en'?en:locale==='ur'?ur:ar;async function refresh(){const r=await fetch('/api/admin');if(!r.ok){setError(true);return}setData(await r.json())}useEffect(()=>{refresh().catch(()=>setError(true))},[]);async function review(id:string,status:string){const r=await fetch('/api/admin',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,status})});if(r.ok)await refresh();else toast.error(t('A different administrator must review this pending proposal.','زیرِ جائزہ تجویز کی جانچ دوسرا منتظم کرے گا۔','يجب أن يراجع مسؤول آخر هذا المقترح المعلّق.'))}return <><PageHead title={t('Source administration','مآخذ کا انتظام','إدارة المصادر')}/>{error?<p className="notice">{d.unavailable}</p>:!data?<p>{d.loading}</p>:<><p className="notice">{t('Proposals never alter the scripture library directly. A second administrator reviews them; publication requires a separately validated source release.','تجاویز اصل متن کو براہِ راست تبدیل نہیں کرتیں۔ دوسرا منتظم ان کا جائزہ لیتا ہے؛ اشاعت کے لیے مآخذ کی علیحدہ تصدیق ضروری ہے۔','لا تغيّر المقترحات النصوص مباشرة. يراجعها مسؤول آخر، ويتطلب النشر إصدارًا للمصادر خضع للتحقق.')}</p><div className="prose-panel"><h2>{d.reportTitle}</h2>{data.reports.map((r:any)=><details key={r.id}><summary>{new Date(r.created_at).toLocaleDateString(locale)} · {d.report}</summary><p dir="auto">{r.value.details||r.value.answer}</p><p>{r.value.sources?.join(' · ')}</p></details>)}{!data.reports.length&&<p>{d.noResults}</p>}</div><form className="prose-panel" onSubmit={async e=>{e.preventDefault();setBusy(true);try{const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceId,correction,evidence})});if(!r.ok)throw Error();setCorrection('');await refresh();toast.success(d.saved)}catch{toast.error(d.tryAgain)}finally{setBusy(false)}}}><h2>{t('Propose a correction','اصلاح کی تجویز','اقتراح تصحيح')}</h2><label>{d.sources}<input required maxLength={150} value={sourceId} onChange={e=>setSourceId(e.target.value)}/></label><label>{d.reportDetails}<textarea required minLength={5} maxLength={6000} value={correction} onChange={e=>setCorrection(e.target.value)}/></label><label>{d.verifiedSource}<input required type="url" value={evidence} onChange={e=>setEvidence(e.target.value)}/></label><button disabled={busy} className="button primary">{d.submit}</button></form><div className="prose-panel">{data.changes.map((c:any)=><article key={c.id}><p>{c.source_id}</p><p dir="auto">{JSON.parse(c.payload).correction}</p>{c.status==='pending'?<div className="pagination"><button className="button primary" onClick={()=>review(c.id,'reviewed')}>{t('Mark reviewed','جائزہ مکمل','اكتمل التحقق')}</button><button className="button secondary" onClick={()=>review(c.id,'rejected')}>{t('Reject','مسترد کریں','رفض')}</button></div>:<p>{t('Review recorded','جائزہ محفوظ ہو گیا','حُفظت المراجعة')}</p>}</article>)}</div></>}</>}
+"use client";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  ArrowRight,
+  BookOpenCheck,
+  RefreshCw,
+  LogOut,
+  MessagesSquare,
+  UsersRound,
+  Library,
+  LayoutGrid,
+  History,
+  ShieldCheck,
+} from "lucide-react";
+import { toast } from "sonner";
+
+const tabs = [
+  ["overview", "Overview", LayoutGrid],
+  ["feedback", "AI feedback", MessagesSquare],
+  ["corrections", "Source review", BookOpenCheck],
+  ["users", "Reader accounts", UsersRound],
+  ["library", "Library", Library],
+  ["activity", "Activity", History],
+] as const;
+type Section = (typeof tabs)[number][0];
+type RecordItem = {
+  id: string;
+  status?: string;
+  created?: string | number;
+  name?: string;
+  email?: string;
+  last?: string;
+  verified?: boolean;
+  disabled?: boolean;
+  action?: string;
+  at?: number;
+  actor?: string;
+  item?: string;
+  owner?: string;
+  note?: string;
+  reviewedBy?: string;
+  data?: {
+    answer?: string;
+    reason?: string;
+    details?: string;
+    type?: string;
+    sources?: string[];
+    sourceId?: string;
+    correction?: string;
+    evidence?: string;
+  };
+};
+type View = {
+  actor: string;
+  items?: RecordItem[];
+  cursor?: string;
+  auth?: boolean;
+  firestore?: boolean;
+  rtdb?: boolean;
+  reports?: number;
+  pending?: number;
+  editions?: number;
+  collections?: { name: string; books: number }[];
+};
+const format = (value?: number | string) =>
+  value ? new Date(value).toLocaleString() : "—";
+export function Admin() {
+  const [section, setSection] = useState<Section>("overview"),
+    [state, setState] = useState<
+      "loading" | "login" | "verify" | "ready" | "setup"
+    >("loading"),
+    [model, setModel] = useState<View | null>(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [query, setQuery] = useState(""),
+    [stack, setStack] = useState<string[]>([""]);
+  const version = useRef(0);
+  async function load(tab: Section = "overview", pages = [""]) {
+    const id = ++version.current;
+    setBusy(true);
+    setError("");
+    setSection(tab);
+    setModel(null);
+    setQuery("");
+    setStack(pages);
+    try {
+      const r = await fetch(
+        "/api/admin?" +
+          new URLSearchParams({ section: tab, cursor: pages.at(-1) || "" }),
+        { cache: "no-store" },
+      );
+      const data = await r.json();
+      if (version.current !== id) return;
+      if (r.status === 401) {
+        setState("login");
+        return;
+      }
+      if (data.setup) {
+        setState("setup");
+        return;
+      }
+      if (!r.ok) throw Error();
+      setModel(data);
+      setState("ready");
+    } catch {
+      if (id === version.current) {
+        setError(
+          "This service is unavailable. Check its Firebase configuration and try again.",
+        );
+        setState("ready");
+      }
+    } finally {
+      if (id === version.current) setBusy(false);
+    }
+  }
+  useEffect(() => {
+    void load();
+    return () => {
+      version.current++;
+    };
+  }, []);
+  async function session(e?: FormEvent<HTMLFormElement>) {
+    e?.preventDefault();
+    setError("");
+    setBusy(true);
+    const body = e
+      ? Object.fromEntries(new FormData(e.currentTarget))
+      : undefined;
+    if (!e) {
+      version.current++;
+      setModel(null);
+    }
+    try {
+      const r = await fetch("/api/admin/session", {
+        method: e ? "POST" : "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok) {
+        setError(
+          !e
+            ? "Could not end this session. Retry sign out."
+            : r.status === 429
+              ? "Too many attempts. Try again later."
+              : "Access denied. Check your Commerce administrator account or code.",
+        );
+        return;
+      }
+      if (!e) {
+        setState("login");
+        return;
+      }
+      if ((await r.json()).verify) {
+        setState("verify");
+        return;
+      }
+      await load();
+    } catch {
+      setError("Connection interrupted. Please retry.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function apply(e: FormEvent<HTMLFormElement>, id?: string) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const fields = Object.fromEntries(new FormData(form));
+    setBusy(true);
+    try {
+      const r = await fetch("/api/admin", {
+        method: id ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(id ? { ...fields, kind: section, id } : fields),
+      });
+      if (r.status === 401) {
+        setModel(null);
+        setState("login");
+        return;
+      }
+      if (!r.ok) {
+        toast.error(
+          r.status === 409
+            ? "A different administrator must review a pending proposal. Check the current status."
+            : "Check the source ID, evidence URL and fields. Nothing was saved.",
+        );
+        return;
+      }
+      form.reset();
+      toast.success("Saved");
+      if (!(await r.json()).audited)
+        toast.warning(
+          "Saved to Realtime Database. The Firestore audit copy was unavailable.",
+        );
+      await load(section);
+    } catch {
+      toast.error("Check the queue before retrying.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (state !== "ready")
+    return (
+      <section className="staff-gate">
+        <span className="seal" />
+        <p className="eyebrow">Quran -EXA · Administration</p>
+        <h1>
+          {state === "loading"
+            ? "Checking access…"
+            : state === "setup"
+              ? "Setup required"
+              : state === "verify"
+                ? "Verify your identity"
+                : "Sign in with Auronix"}
+        </h1>
+        {state === "setup" ? (
+          <p>
+            Commerce administrator authentication needs server configuration.
+          </p>
+        ) : state === "loading" ? null : (
+          <form key={state} onSubmit={session}>
+            {state === "verify" ? (
+              <label>
+                Security code
+                <input
+                  name="code"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  autoComplete="one-time-code"
+                  required
+                />
+              </label>
+            ) : (
+              <>
+                <label>
+                  Commerce email
+                  <input
+                    name="email"
+                    type="email"
+                    autoComplete="username"
+                    required
+                  />
+                </label>
+                <label>
+                  Password
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    name="password"
+                    required
+                  />
+                </label>
+              </>
+            )}
+            <button className="button" disabled={busy}>
+              {state === "verify" ? "Verify" : "Continue"}{" "}
+              <ArrowRight size={16} />
+            </button>
+            {state === "verify" && (
+              <button type="button" onClick={() => setState("login")}>
+                Back to sign in
+              </button>
+            )}
+          </form>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
+  const rows = (model?.items || []).filter(
+    (row) =>
+      !query || JSON.stringify(row).toLowerCase().includes(query.toLowerCase()),
+  );
+  return (
+    <div className="staff">
+      <aside>
+        <p className="eyebrow">
+          <ShieldCheck size={18} /> Administration
+        </p>
+        <nav>
+          {tabs.map(([id, label, Icon]) => (
+            <button
+              key={id}
+              aria-pressed={id === section}
+              onClick={() => load(id)}
+            >
+              <Icon size={17} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <button onClick={() => session()}>
+          <LogOut size={17} /> Sign out
+        </button>
+      </aside>
+      <section aria-busy={busy}>
+        <div className="staff-line">
+          <h1>{tabs.find((t) => t[0] === section)?.[1]}</h1>
+          <button
+            onClick={() => load(section, stack)}
+            disabled={busy}
+            aria-label="Refresh"
+          >
+            <RefreshCw size={18} />
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {busy && !model && <p>Loading records…</p>}
+        {model && (
+          <>
+            {section === "overview" && (
+              <>
+                <div className="staff-stats">
+                  <article>
+                    <strong>{model.reports ?? "—"}</strong>Open reports
+                  </article>
+                  <article>
+                    <strong>{model.pending ?? "—"}</strong>Pending corrections
+                  </article>
+                </div>
+                <small>
+                  Counts reflect the latest 30 entries in each queue.
+                </small>
+                <h2>Connections</h2>
+                {[
+                  ["Firebase Authentication", model.auth],
+                  ["Realtime Database", model.rtdb],
+                  ["Cloud Firestore", model.firestore],
+                ].map(([name, ok]) => (
+                  <div key={String(name)} className="staff-line">
+                    <span>{name}</span>
+                    <b>{ok ? "Connected" : "Unavailable"}</b>
+                  </div>
+                ))}
+                <h2>Recent activity</h2>
+              </>
+            )}
+            {section === "library" && (
+              <>
+                <p>
+                  114 Surahs · 6,236 verses · {model.editions} Tafsir editions
+                </p>
+                {model.collections?.map((c) => (
+                  <article key={c.name}>
+                    {c.name} · {c.books} books
+                  </article>
+                ))}
+                <button className="button" onClick={() => load("corrections")}>
+                  Propose a correction
+                </button>
+              </>
+            )}
+            {section === "corrections" && (
+              <details>
+                <summary>Propose a correction</summary>
+                <p>
+                  A second administrator must review. Reviews never modify
+                  published scripture.
+                </p>
+                <form onSubmit={(e) => apply(e)}>
+                  <label>
+                    Source ID
+                    <input name="sourceId" required placeholder="quran:2:45" />
+                  </label>
+                  <label>
+                    Suggested correction
+                    <textarea
+                      required
+                      name="correction"
+                      minLength={5}
+                      maxLength={6000}
+                    />
+                  </label>
+                  <label>
+                    Evidence URL
+                    <input
+                      required
+                      name="evidence"
+                      type="url"
+                      pattern="https://.*"
+                    />
+                  </label>
+                  <button className="button" disabled={busy}>
+                    Submit for review
+                  </button>
+                </form>
+              </details>
+            )}
+            {section !== "library" && section !== "overview" && (
+              <input
+                aria-label="Filter loaded records"
+                placeholder="Filter this page"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            )}
+            {model.items && !rows.length && (
+              <p className="staff-empty">No matching records.</p>
+            )}
+            {rows.map((r) => (
+              <article key={r.id}>
+                {section === "users" ? (
+                  <>
+                    <strong>{r.name || r.email || r.id}</strong>
+                    <p>
+                      {r.email} ·{" "}
+                      {r.disabled
+                        ? "Disabled"
+                        : r.verified
+                          ? "Verified"
+                          : "Unverified"}
+                    </p>
+                    <small>
+                      Joined {format(r.created)} · Last sign-in {format(r.last)}
+                    </small>
+                  </>
+                ) : r.data ? (
+                  <>
+                    <strong>
+                      {r.data.sourceId || r.data.reason || r.data.type} ·{" "}
+                      {r.status}
+                    </strong>
+                    <p>{r.data.details}</p>
+                    <p>{r.data.correction || r.data.answer}</p>
+                    <small>
+                      {r.data.sources?.join(" · ")} {format(r.created)}
+                    </small>
+                    {r.data.evidence?.startsWith("https://") && (
+                      <p>
+                        <a
+                          href={r.data.evidence}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          View evidence ↗
+                        </a>
+                      </p>
+                    )}
+                    {r.note && <p>{r.note}</p>}
+                    {(section === "feedback" ||
+                      (r.status === "pending" && r.owner !== model.actor)) && (
+                      <form onSubmit={(e) => apply(e, r.id)}>
+                        <label>
+                          Review note
+                          <input name="note" maxLength={1000} />
+                        </label>
+                        <label>
+                          Status
+                          <select name="status">
+                            {(section === "feedback"
+                              ? ["investigating", "resolved", "new"]
+                              : ["reviewed", "rejected"]
+                            )
+                              .filter((x) => x !== r.status)
+                              .map((s) => (
+                                <option key={s}>{s}</option>
+                              ))}
+                          </select>
+                        </label>
+                        <button className="button" disabled={busy}>
+                          Save decision
+                        </button>
+                      </form>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <strong>{r.action}</strong>
+                    <p>{r.item}</p>
+                    <small>
+                      {format(r.at)} · {r.actor}
+                    </small>
+                  </>
+                )}
+              </article>
+            ))}
+            <div className="staff-line">
+              {stack.length > 1 && (
+                <button onClick={() => load(section, stack.slice(0, -1))}>
+                  Previous
+                </button>
+              )}
+              {model.cursor && (
+                <button
+                  onClick={() => load(section, [...stack, model.cursor!])}
+                >
+                  Next page <ArrowRight size={14} />
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

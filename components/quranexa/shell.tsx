@@ -271,6 +271,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
           <span>{d.tagline}</span>
           <nav>
+            <Link href={`/${locale}/admin`}>{locale==="ur"?"انتظامیہ":locale==="ar"?"الإدارة":"Admin"}</Link>
             <Link href={`/${locale}/settings`}>{d.settings}</Link>
             <Link href={`/${locale}/kalmas`}>{d.kalmas}</Link>
             <Link href={`/${locale}/sources`}>{d.sourcePolicy}</Link>

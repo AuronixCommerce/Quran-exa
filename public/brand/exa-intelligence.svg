@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+<defs>
+<linearGradient id="sea" x1="10" y1="12" x2="86" y2="90" gradientUnits="userSpaceOnUse"><stop stop-color="#227a67"/><stop offset=".68" stop-color="#083e36"/><stop offset="1" stop-color="#052924"/></linearGradient>
+<linearGradient id="ink" x1="48" y1="18" x2="48" y2="80" gradientUnits="userSpaceOnUse"><stop stop-color="#fff4cd"/><stop offset="1" stop-color="#ddb271"/></linearGradient>
+</defs>
+<path fill="url(#sea)" d="M48 1C33 12 4 22 4 51a44 44 0 1 0 88 0C92 22 63 12 48 1Z"/>
+<path stroke="#f4d398" stroke-width="1.2" opacity=".75" d="M48 7C32 18 9 25 9 51a39 39 0 1 0 78 0C87 25 64 18 48 7Z"/>
+<path fill="url(#ink)" d="M48 16c-2 15-4 19-14 21 10 2 12 7 14 19 2-12 4-17 14-19-10-2-12-6-14-21ZM23 36c12 6 19 16 21 28-10-9-23-11-21-28Zm50 0C61 42 54 52 52 64c10-9 23-11 21-28Z"/>
+<path stroke="url(#ink)" stroke-width="3.2" stroke-linecap="round" d="M19 54c8 9 19 6 29 20 10-14 21-11 29-20M24 66l13 6m35-6-13 6"/>
+<circle fill="#f6d28d" cx="48" cy="80" r="2"/>
+</svg>

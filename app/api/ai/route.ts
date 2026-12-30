@@ -1,3 +1,5 @@
+import { lookup } from "@/lib/quranexa/lookup";
+import { verseSource } from "@/lib/quranexa/sources";
 import { complete, ground } from "@/lib/quranexa/auronix";
 export const maxDuration = 60;
 import { sourcePreview } from "@/lib/quranexa/source-preview";
@@ -19,6 +21,7 @@ const input = z.object({
     "hadith",
     "tafsir",
   ]),
+  online: z.boolean().default(false),
   context: z.string().max(150).optional(),
 });
 
@@ -93,6 +96,14 @@ export async function POST(req: Request) {
     if (!allowMinute(owner))
       return Response.json({ error: copy(language, "try") }, { status: 429 });
 
+    if (visitor && visitor.count >= 10)
+      return Response.json(
+        { error: copy(language, "quota"), remaining: 0 },
+        { status: 429 },
+      );
+    const external = parsed.data.online
+      ? await lookup(question, req.signal)
+      : null;
     let sources = await library.retrieve(question, context, mode, language);
     if (!sources.length) {
       const fallback = await library.search(
@@ -101,6 +112,23 @@ export async function POST(req: Request) {
         10,
       );
       sources = fallback.slice(0, 10);
+    }
+    if (external?.ids.length) {
+      const verified = external.ids
+        .map((id) => {
+          const [, s, a] = id.split(":");
+          return verseSource(+s, +a);
+        })
+        .filter((v): v is NonNullable<typeof v> => v !== null);
+      const localFirst =
+        context ||
+        /\d+:\d+/.test(question) ||
+        mode === "hadith" ||
+        mode === "tafsir";
+      const mix = localFirst
+        ? [...sources, ...verified]
+        : [...sources.slice(0, 2), ...verified, ...sources.slice(2)];
+      sources = Array.from(new Map(mix.map((s) => [s.id, s])).values());
     }
     if (!sources.length)
       return Response.json(
@@ -122,16 +150,11 @@ export async function POST(req: Request) {
       "Do not issue a personal fatwa. If a source does not support a claim, do not make that claim.",
       "The app renders original scripture separately, so explain rather than reproducing long scripture quotations.",
       "Every claim must cite one or more exact source IDs from the supplied SOURCES array.",
-      "Use short paragraphs and answer the user directly. Do not mention your internal retrieval process.",
+      "Start with a clear direct answer. For deeper questions use two or three distinct, brief paragraphs explaining the context and a grounded takeaway. One claim per paragraph. Do not add labels, greetings, repetitive summaries or internal process notes.",
       languageRule,
       `Mode: ${mode}.`,
     ].join("\n");
 
-    if (visitor && visitor.count >= 10)
-      return Response.json(
-        { error: copy(language, "quota"), remaining: 0 },
-        { status: 429 },
-      );
     const { instruction, included } = ground(
       sources,
       language,
@@ -185,6 +208,14 @@ export async function POST(req: Request) {
     );
     const result = {
       ...answer,
+      ...(external
+        ? {
+            online: {
+              state: external.state,
+              sourceIds: external.ids.filter((id) => cited.has(id)),
+            },
+          }
+        : {}),
       language,
       sources: sources.filter((s) => cited.has(s.id)).map(sourcePreview),
     };

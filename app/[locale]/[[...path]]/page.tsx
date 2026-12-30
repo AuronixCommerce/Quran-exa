@@ -1,5 +1,5 @@
 import {sourceLabel} from '@/lib/quranexa/labels';
-import {Admin} from '@/components/quranexa/admin';import {adminIdentity} from '@/lib/quranexa/admin';
+import {Admin} from '@/components/quranexa/admin';
 import {Login,Privacy} from '@/components/quranexa/login';
 import {library} from '@/lib/quranexa/corpus';import kalmas from '@/data/kalmas.json';import {Source} from '@/lib/quranexa/types';import {notFound} from 'next/navigation';import type {Metadata} from 'next';
 import {Provider} from '@/components/quranexa/context';import {Shell} from '@/components/quranexa/shell';import {Home} from '@/components/quranexa/home';import {QuranIndex,Reader} from '@/components/quranexa/reader';import {HadithLibrary,DuaLibrary,SearchPage,Kalmas} from '@/components/quranexa/library';import {Chat} from '@/components/quranexa/chat';import {SavedPage,SettingsPage} from '@/components/quranexa/account';import {SourceCard} from '@/components/quranexa/passages';import {PageHead} from '@/components/quranexa/controls';
@@ -16,7 +16,7 @@ else if(route==='kalmas'){const records=path[1]?kalmas.filter(s=>s.id===`kalma:$
 else if(route==='tafsir'){const s=await library.source(`tafsir:${path[1]}:${path[2]}:${path[3]}`);if(!s)notFound();content=<><PageHead title={sourceLabel(s,locale)}/><SourceCard source={s}/></>;}
 else if(route==='search'||route==='topics'){const q=route==='topics'?(path[1]||''):(query.q||'').slice(0,200);content=<SearchPage key={q} query={q} results={await library.search(q)}/>;}
 else if(route==='ask'){const context=query.context?await library.source(query.context):null;content=<Chat key={query.context||query.q||'ask'} initialQuestion={(query.q||'').slice(0,1800)} context={context}/>;}
-else if(route==='admin'){if(!await adminIdentity())notFound();content=<Admin/>;}
+else if(route==='admin'){content=<Admin/>;}
 else if(route==='login')content=<Login/>;
 else if(route==='privacy')content=<Privacy/>;
 else if(route==='bookmarks')content=<SavedPage kind="bookmark"/>;

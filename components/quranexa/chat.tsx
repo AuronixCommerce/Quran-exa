@@ -1,9 +1,10 @@
-'use client';
+"use client";
 
-import {takeQuestion} from '@/lib/quranexa/compose';
-import Link from 'next/link';
-import {useEffect,useRef,useState} from 'react';
+import { takeQuestion } from "@/lib/quranexa/compose";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import {
+  Globe2,
   ArrowUp,
   BookOpen,
   Copy,
@@ -21,349 +22,500 @@ import {
   Square,
   ThumbsUp,
   X,
-} from 'lucide-react';
-import {toast} from 'sonner';
-import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dialog';
-import {Sheet,SheetClose,SheetContent,SheetTitle,SheetTrigger} from '@/components/ui/sheet';
-import {DeleteButton} from './account';
-import {Choice} from './controls';
-import {useQ} from './context';
-import {SourceCard} from './passages';
-import {Typewriter} from './typewriter';
-import {auth} from '@/lib/quranexa/firebase';
-import {languageOptions} from '@/lib/quranexa/i18n';
-import {sourceLabel} from '@/lib/quranexa/labels';
-import {Source} from '@/lib/quranexa/types';
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { DeleteButton } from "./account";
+import { Choice } from "./controls";
+import { useQ } from "./context";
+import { SourceCard } from "./passages";
+import { Typewriter } from "./typewriter";
+import { auth } from "@/lib/quranexa/firebase";
+import { languageOptions } from "@/lib/quranexa/i18n";
+import { sourceLabel } from "@/lib/quranexa/labels";
+import { Source } from "@/lib/quranexa/types";
 
-type Answer={
-  claims:{text:string;sourceIds:string[]}[];
-  sources:Source[];
-  suggestions:string[];
-  language:string;
+type Answer = {
+  online?: { state: string; sourceIds: string[] };
+  claims: { text: string; sourceIds: string[] }[];
+  sources: Source[];
+  suggestions: string[];
+  language: string;
 };
 
-type Turn={
-  question:string;
-  answer?:Answer;
-  error?:string;
-  sources?:Source[];
+type Turn = {
+  question: string;
+  answer?: Answer;
+  error?: string;
+  sources?: Source[];
 };
 
-export function Chat({initialQuestion='',context}:{initialQuestion?:string;context?:Source|null}){
-  const {locale,d,prefs,setPrefs,items,save,signedIn,ready}=useQ();
-  const [remaining,setRemaining]=useState<number|null>(null);
-  const [animated,setAnimated]=useState(false);
-  const [question,setQuestion]=useState(initialQuestion);
-  const [turns,setTurns]=useState<Turn[]>([]);
-  const [id,setId]=useState('');
-  const [busy,setBusy]=useState(false);
-  const [mode,setMode]=useState('ask');
-  const [search,setSearch]=useState('');
-  const [attached,setAttached]=useState<Source|null>(context||null);
-  const [report,setReport]=useState<Answer|null>(null);
-  const [reason,setReason]=useState('citation');
-  const [details,setDetails]=useState('');
-  const [reportBusy,setReportBusy]=useState(false);
-  const [rename,setRename]=useState<any|null>(null);
-  const [newName,setNewName]=useState('');
+export function Chat({
+  initialQuestion = "",
+  context,
+}: {
+  initialQuestion?: string;
+  context?: Source | null;
+}) {
+  const { locale, d, prefs, setPrefs, items, save, signedIn, ready } = useQ();
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [online, setOnline] = useState(false);
+  const [animated, setAnimated] = useState(false);
+  const [question, setQuestion] = useState(initialQuestion);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [id, setId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState("ask");
+  const [search, setSearch] = useState("");
+  const [attached, setAttached] = useState<Source | null>(context || null);
+  const [report, setReport] = useState<Answer | null>(null);
+  const [reason, setReason] = useState("citation");
+  const [details, setDetails] = useState("");
+  const [reportBusy, setReportBusy] = useState(false);
+  const [rename, setRename] = useState<any | null>(null);
+  const [newName, setNewName] = useState("");
 
-  const abort=useRef<AbortController|null>(null);
-  const composer=useRef<HTMLTextAreaElement>(null);
-  const latestTurn=useRef<HTMLDivElement>(null);
-  const follow=useRef(true);
-  const restored=useRef(false);
+  const abort = useRef<AbortController | null>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const latestTurn = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const restored = useRef(false);
 
-  const queued=useRef('');
-  useEffect(()=>{
-    if(initialQuestion||context)return;
-    const url=new URL(window.location.href);
-    const text=takeQuestion(url.searchParams.get('draft'));
-    if(!text)return;
-    restored.current=true;
-    queued.current=text;
+  const queued = useRef("");
+  useEffect(() => {
+    if (initialQuestion || context) return;
+    const url = new URL(window.location.href);
+    const text = takeQuestion(url.searchParams.get("draft"));
+    if (!text) return;
+    restored.current = true;
+    queued.current = text;
     setQuestion(text);
-    url.searchParams.delete('draft');
-    window.history.replaceState(window.history.state,'',url.pathname+url.search);
-  },[initialQuestion,context]);
+    url.searchParams.delete("draft");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      url.pathname + url.search,
+    );
+  }, [initialQuestion, context]);
 
-  useEffect(()=>{
-    if(!queued.current||question!==queued.current||!ready||(!signedIn&&remaining===null)||busy)return;
-    const text=queued.current;
-    queued.current='';
+  useEffect(() => {
+    if (
+      !queued.current ||
+      question !== queued.current ||
+      !ready ||
+      (!signedIn && remaining === null) ||
+      busy
+    )
+      return;
+    const text = queued.current;
+    queued.current = "";
     void send(text);
-  },[question,ready,signedIn,remaining,busy]);
+  }, [question, ready, signedIn, remaining, busy]);
 
-  const chats=items
-    .filter(x=>x.kind==='chat'&&x.value?.title?.toLowerCase().includes(search.toLowerCase()))
-    .sort((a,b)=>b.updatedAt-a.updatedAt);
+  const chats = items
+    .filter(
+      (x) =>
+        x.kind === "chat" &&
+        x.value?.title?.toLowerCase().includes(search.toLowerCase()),
+    )
+    .sort((a, b) => b.updatedAt - a.updatedAt);
 
-  useEffect(()=>{
-    if(restored.current||initialQuestion||context||turns.length)return;
-    const recent=chats[0];
-    if(recent){
-      setTurns(recent.value.turns||[]);
+  useEffect(() => {
+    if (restored.current || initialQuestion || context || turns.length) return;
+    const recent = chats[0];
+    if (recent) {
+      setTurns(recent.value.turns || []);
       setId(recent.id);
-      setAttached(recent.value.context||null);
+      setAttached(recent.value.context || null);
     }
-    restored.current=true;
-  },[chats,initialQuestion,context,turns.length]);
+    restored.current = true;
+  }, [chats, initialQuestion, context, turns.length]);
 
-  useEffect(()=>{
+  useEffect(() => {
     // Reveal the newest question below both sticky bars. Never chase the
     // growing response while someone is reading or scrolling to a source.
-    if(!turns.length||!follow.current)return;
-    const frame=requestAnimationFrame(()=>{
-      latestTurn.current?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
-      follow.current=false;
+    if (!turns.length || !follow.current) return;
+    const frame = requestAnimationFrame(() => {
+      latestTurn.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+        block: "start",
+      });
+      follow.current = false;
     });
-    return ()=>cancelAnimationFrame(frame);
-  },[turns.length,id,busy]);
+    return () => cancelAnimationFrame(frame);
+  }, [turns.length, id, busy]);
 
-  useEffect(()=>()=>abort.current?.abort(),[]);
+  useEffect(() => () => abort.current?.abort(), []);
 
-  useEffect(()=>{
-    if(signedIn){
+  useEffect(() => {
+    if (signedIn) {
       setRemaining(null);
       return;
     }
-    fetch('/api/guest')
-      .then(r=>r.ok?r.json():null)
-      .then(v=>{if(v)setRemaining(v.remaining)})
-      .catch(()=>{});
-  },[signedIn]);
+    fetch("/api/guest")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => {
+        if (v) setRemaining(v.remaining);
+      })
+      .catch(() => {});
+  }, [signedIn]);
 
-  async function makeTitle(q:string){
-    try{
-      const r=await fetch('/api/chat-title',{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({question:q,language:prefs.aiLanguage}),
+  async function makeTitle(q: string) {
+    try {
+      const r = await fetch("/api/chat-title", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q, language: prefs.aiLanguage }),
       });
-      const v=await r.json();
-      return String(v.title||q).slice(0,65);
-    }catch{
-      return q.slice(0,65);
+      const v = await r.json();
+      return String(v.title || q).slice(0, 65);
+    } catch {
+      return q.slice(0, 65);
     }
   }
 
-  async function saveConversation(chatId:string,base:Turn[],completed:Turn[],q:string){
-    const previous=items.find(x=>x.id===chatId)?.value;
-    const first=base.length===0;
-    const title=first?await makeTitle(q):(previous?.title||base[0]?.question?.slice(0,65)||q.slice(0,65));
-    await save(chatId,'chat',{
+  async function saveConversation(
+    chatId: string,
+    base: Turn[],
+    completed: Turn[],
+    q: string,
+  ) {
+    const previous = items.find((x) => x.id === chatId)?.value;
+    const first = base.length === 0;
+    const title = first
+      ? await makeTitle(q)
+      : previous?.title || base[0]?.question?.slice(0, 65) || q.slice(0, 65);
+    await save(chatId, "chat", {
       title,
-      firstQuestion:previous?.firstQuestion||base[0]?.question||q,
-      turns:completed,
-      context:attached?{id:attached.id}:null,
-      createdAt:previous?.createdAt||Date.now(),
-      updatedAt:Date.now(),
+      firstQuestion: previous?.firstQuestion || base[0]?.question || q,
+      turns: completed,
+      context: attached ? { id: attached.id } : null,
+      createdAt: previous?.createdAt || Date.now(),
+      updatedAt: Date.now(),
     });
   }
 
-  async function send(q=question,regenerate=false){
-    const trimmed=q.trim();
-    if(trimmed.length<2||busy)return;
-    queued.current='';
-    if(!signedIn&&remaining===null){toast(d.loading);return;}
-    if(!signedIn&&remaining===0){toast(d.quotaReached);return;}
+  async function send(q = question, regenerate = false) {
+    const trimmed = q.trim();
+    if (trimmed.length < 2 || busy) return;
+    queued.current = "";
+    if (!signedIn && remaining === null) {
+      toast(d.loading);
+      return;
+    }
+    if (!signedIn && remaining === 0) {
+      toast(d.quotaReached);
+      return;
+    }
 
-    follow.current=true;
+    follow.current = true;
     setAnimated(true);
-    const chatId=id||`chat:${crypto.randomUUID()}`;
+    const chatId = id || `chat:${crypto.randomUUID()}`;
     setId(chatId);
-    const base=regenerate?turns.slice(0,-1):turns;
-    setTurns([...base,{question:trimmed}]);
-    setQuestion('');
+    const base = regenerate ? turns.slice(0, -1) : turns;
+    setTurns([...base, { question: trimmed }]);
+    setQuestion("");
     setBusy(true);
 
-    const controller=new AbortController();
-    abort.current=controller;
+    const controller = new AbortController();
+    abort.current = controller;
 
-    try{
-      const token=auth.currentUser?await auth.currentUser.getIdToken():'';
-      const response=await fetch('/api/ai',{
-        method:'POST',
-        headers:{
-          'Content-Type':'application/json',
-          ...(token?{Authorization:`Bearer ${token}`}:{})
+    try {
+      const token = auth.currentUser ? await auth.currentUser.getIdToken() : "";
+      const response = await fetch("/api/ai", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body:JSON.stringify({
-          question:trimmed,
-          language:prefs.aiLanguage,
+        body: JSON.stringify({
+          question: trimmed,
+          online,
+          language: prefs.aiLanguage,
           mode,
-          context:attached?.id||turns.at(-1)?.answer?.sources?.[0]?.id,
+          context: attached?.id || turns.at(-1)?.answer?.sources?.[0]?.id,
         }),
-        signal:controller.signal,
+        signal: controller.signal,
       });
 
-      if(response.headers.has('X-Quranexa-Remaining')){
-        setRemaining(Number(response.headers.get('X-Quranexa-Remaining')));
+      if (response.headers.has("X-Quranexa-Remaining")) {
+        setRemaining(Number(response.headers.get("X-Quranexa-Remaining")));
       }
 
-      if(!response.ok){
-        const data=await response.json().catch(()=>({error:d.tryAgain}));
-        if(data.remaining===0)setRemaining(0);
-        const completed:Turn[]=[...base,{question:trimmed,error:data.error||d.tryAgain,sources:data.sources}];
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({ error: d.tryAgain }));
+        if (data.remaining === 0) setRemaining(0);
+        const completed: Turn[] = [
+          ...base,
+          {
+            question: trimmed,
+            error: data.error || d.tryAgain,
+            sources: data.sources,
+          },
+        ];
         setTurns(completed);
-        await saveConversation(chatId,base,completed,trimmed);
+        await saveConversation(chatId, base, completed, trimmed);
         return;
       }
 
-      if(!response.body){
-        const completed:Turn[]=[...base,{question:trimmed,error:d.tryAgain}];
+      if (!response.body) {
+        const completed: Turn[] = [
+          ...base,
+          { question: trimmed, error: d.tryAgain },
+        ];
         setTurns(completed);
-        await saveConversation(chatId,base,completed,trimmed);
+        await saveConversation(chatId, base, completed, trimmed);
         return;
       }
 
-      const reader=response.body.getReader();
-      const decoder=new TextDecoder();
-      let buffer='';
-      let finalAnswer:Answer|null=null;
-      let streamError='';
-      let partial:Answer={claims:[],sources:[],suggestions:[],language:prefs.aiLanguage};
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finalAnswer: Answer | null = null;
+      let streamError = "";
+      let partial: Answer = {
+        claims: [],
+        sources: [],
+        suggestions: [],
+        language: prefs.aiLanguage,
+      };
 
-      while(true){
-        const piece=await reader.read();
-        if(piece.done)break;
-        buffer+=decoder.decode(piece.value,{stream:true});
-        let newline=buffer.indexOf('\n');
-        while(newline>=0){
-          const line=buffer.slice(0,newline).trim();
-          buffer=buffer.slice(newline+1);
-          newline=buffer.indexOf('\n');
-          if(!line)continue;
-          try{
-            const event=JSON.parse(line);
-            if(event.type==='claim'&&event.claim){
-              const sourceMap=new Map<string,Source>();
-              [...partial.sources,...(event.sources||[])].forEach((source:Source)=>sourceMap.set(source.id,source));
-              partial={
+      while (true) {
+        const piece = await reader.read();
+        if (piece.done) break;
+        buffer += decoder.decode(piece.value, { stream: true });
+        let newline = buffer.indexOf("\n");
+        while (newline >= 0) {
+          const line = buffer.slice(0, newline).trim();
+          buffer = buffer.slice(newline + 1);
+          newline = buffer.indexOf("\n");
+          if (!line) continue;
+          try {
+            const event = JSON.parse(line);
+            if (event.type === "claim" && event.claim) {
+              const sourceMap = new Map<string, Source>();
+              [...partial.sources, ...(event.sources || [])].forEach(
+                (source: Source) => sourceMap.set(source.id, source),
+              );
+              partial = {
                 ...partial,
-                claims:[...partial.claims,event.claim],
-                sources:[...sourceMap.values()],
-                language:event.language||partial.language,
+                claims: [...partial.claims, event.claim],
+                sources: [...sourceMap.values()],
+                language: event.language || partial.language,
               };
-              setTurns([...base,{question:trimmed,answer:partial}]);
+              setTurns([...base, { question: trimmed, answer: partial }]);
             }
-            if(event.type==='answer')finalAnswer=event.answer;
-            if(event.type==='error')streamError=event.error||d.tryAgain;
-          }catch{}
+            if (event.type === "answer") finalAnswer = event.answer;
+            if (event.type === "error") streamError = event.error || d.tryAgain;
+          } catch {}
         }
       }
 
-      const completed:Turn[]=streamError||!finalAnswer
-        ?[...base,{question:trimmed,error:streamError||d.tryAgain}]
-        :[...base,{question:trimmed,answer:finalAnswer}];
+      const completed: Turn[] =
+        streamError || !finalAnswer
+          ? [...base, { question: trimmed, error: streamError || d.tryAgain }]
+          : [...base, { question: trimmed, answer: finalAnswer }];
       setTurns(completed);
-      await saveConversation(chatId,base,completed,trimmed);
-    }catch(error){
-      if((error as Error).name==='AbortError'){
+      await saveConversation(chatId, base, completed, trimmed);
+    } catch (error) {
+      if ((error as Error).name === "AbortError") {
         setTurns(base);
         setQuestion(trimmed);
-      }else{
-        const failed:Turn[]=[...base,{question:trimmed,error:d.tryAgain}];
+      } else {
+        const failed: Turn[] = [
+          ...base,
+          { question: trimmed, error: d.tryAgain },
+        ];
         setTurns(failed);
-        await saveConversation(chatId,base,failed,trimmed);
+        await saveConversation(chatId, base, failed, trimmed);
       }
-    }finally{
+    } finally {
       setBusy(false);
     }
   }
 
-  async function feedback(answer:Answer,type:'helpful'|'report'){
-    try{
-      const token=auth.currentUser?await auth.currentUser.getIdToken():'';
-      const response=await fetch('/api/feedback',{
-        method:'POST',
-        headers:{
-          'Content-Type':'application/json',
-          ...(token?{Authorization:`Bearer ${token}`}:{})
+  async function feedback(answer: Answer, type: "helpful" | "report") {
+    try {
+      const token = auth.currentUser ? await auth.currentUser.getIdToken() : "";
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body:JSON.stringify({
+        body: JSON.stringify({
           type,
-          reason:type==='report'?reason:undefined,
-          details:type==='report'?details:undefined,
-          answer:answer.claims.map(c=>c.text).join('\n'),
-          sources:answer.sources.map(s=>s.id),
+          reason: type === "report" ? reason : undefined,
+          details: type === "report" ? details : undefined,
+          answer: answer.claims.map((c) => c.text).join("\n"),
+          sources: answer.sources.map((s) => s.id),
         }),
       });
-      if(!response.ok)throw new Error('feedback');
+      if (!response.ok) throw new Error("feedback");
       toast.success(d.reportThanks);
       setReport(null);
-    }catch{
+    } catch {
       toast.error(d.tryAgain);
     }
   }
 
-  function newChat(){
-    if(busy)return;
-    restored.current=true;
-    follow.current=true;
+  function newChat() {
+    if (busy) return;
+    restored.current = true;
+    follow.current = true;
     setTurns([]);
-    setId('');
-    setQuestion('');
+    setId("");
+    setQuestion("");
     setAttached(null);
-    window.scrollTo({top:0,behavior:'smooth'});
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function loadChat(chat:any){
-    if(busy)return;
+  function loadChat(chat: any) {
+    if (busy) return;
     setAnimated(false);
-    setTurns(chat.value.turns||[]);
+    setTurns(chat.value.turns || []);
     setId(chat.id);
-    setAttached(chat.value.context||null);
-    follow.current=true;
+    setAttached(chat.value.context || null);
+    follow.current = true;
   }
 
   return (
     <div className="chat-page">
       <div className="chat-toolbar">
-        <span><Sparkles size={19}/>{d.ask}</span>
+        <span>
+          <Sparkles size={19} />
+          {d.ask}
+        </span>
         <div>
           <Sheet>
             <SheetTrigger className="button secondary">
-              <History size={16}/><span>{d.chats}</span>
+              <History size={16} />
+              <span>{d.chats}</span>
             </SheetTrigger>
-            <SheetContent className="chat-history" side={locale==='en'?'left':'right'}>
+            <SheetContent
+              className="chat-history"
+              side={locale === "en" ? "left" : "right"}
+            >
               <SheetTitle>{d.chats}</SheetTitle>
               <div className="input-wrap">
-                <Search size={16}/>
-                <input value={search} onChange={e=>setSearch(e.target.value)} placeholder={d.searchChats} aria-label={d.searchChats}/>
+                <Search size={16} />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={d.searchChats}
+                  aria-label={d.searchChats}
+                />
               </div>
-              {chats.map(chat=>(
+              {chats.map((chat) => (
                 <div className="chat-history-item" key={chat.id}>
-                  <SheetClose asChild><button disabled={busy} onClick={()=>loadChat(chat)}>{chat.value.title}</button></SheetClose>
-                  <button className="icon-button" aria-label={d.rename} onClick={()=>{setRename(chat);setNewName(chat.value.title)}}>
-                    <Pencil size={14}/>
+                  <SheetClose asChild>
+                    <button disabled={busy} onClick={() => loadChat(chat)}>
+                      {chat.value.title}
+                    </button>
+                  </SheetClose>
+                  <button
+                    className="icon-button"
+                    aria-label={d.rename}
+                    onClick={() => {
+                      setRename(chat);
+                      setNewName(chat.value.title);
+                    }}
+                  >
+                    <Pencil size={14} />
                   </button>
-                  <DeleteButton id={chat.id}/>
+                  <DeleteButton id={chat.id} />
                 </div>
               ))}
-              {!chats.length&&<p>{d.noChats}</p>}
+              {!chats.length && <p>{d.noChats}</p>}
             </SheetContent>
           </Sheet>
-          <button className="button secondary" disabled={busy} onClick={newChat}>
-            <Plus size={17}/><span>{d.newChat}</span>
+          <button
+            className="button secondary"
+            disabled={busy}
+            onClick={newChat}
+          >
+            <Plus size={17} />
+            <span>{d.newChat}</span>
           </button>
         </div>
       </div>
 
-      {!turns.length&&(
+      {!turns.length && (
         <div className="chat-welcome">
-          <span className="chat-emblem"><span className="seal"/></span>
-          <p className="eyebrow" dir="ltr">Auronix Intelligence</p>
-          <h1>{locale==='en'?'What would you like to explore?':locale==='ur'?'آپ کیا جاننا چاہتے ہیں؟':'ماذا تود أن تستكشف؟'}</h1>
+          <span className="chat-emblem">
+            <span className="exa-ai" />
+          </span>
+          <p className="eyebrow" dir="ltr">
+            Auronix Intelligence
+          </p>
+          <h1>
+            {locale === "en"
+              ? "What would you like to explore?"
+              : locale === "ur"
+                ? "آپ کیا جاننا چاہتے ہیں؟"
+                : "ماذا تود أن تستكشف؟"}
+          </h1>
           <p>{d.sourceNote}</p>
           <div className="prompt-grid">
             {[
-              ['explain',locale==='en'?'Explain Surah Al-Fatihah':locale==='ur'?'سورۃ الفاتحہ کی وضاحت کریں':'اشرح سورة الفاتحة'],
-              ['find',locale==='en'?'Find verses about patience':locale==='ur'?'صبر کے بارے میں آیات تلاش کریں':'آيات عن الصبر'],
-              ['hadith',locale==='en'?'Which Hadith discusses intentions?':locale==='ur'?'نیت کے بارے میں حدیث':'حديث عن النية'],
-              ['simple',locale==='en'?'Explain Quran 2:255':locale==='ur'?'آیت 2:255 کی وضاحت کریں':'اشرح الآية 2:255'],
-            ].map(([nextMode,prompt])=>(
-              <button key={nextMode} onClick={()=>{setMode(nextMode);setQuestion(prompt);composer.current?.focus()}}>
-                <BookOpen size={18}/><span>{prompt}</span><ArrowUpRight size={16}/>
+              [
+                "explain",
+                locale === "en"
+                  ? "Explain Surah Al-Fatihah"
+                  : locale === "ur"
+                    ? "سورۃ الفاتحہ کی وضاحت کریں"
+                    : "اشرح سورة الفاتحة",
+              ],
+              [
+                "find",
+                locale === "en"
+                  ? "Find verses about patience"
+                  : locale === "ur"
+                    ? "صبر کے بارے میں آیات تلاش کریں"
+                    : "آيات عن الصبر",
+              ],
+              [
+                "hadith",
+                locale === "en"
+                  ? "Which Hadith discusses intentions?"
+                  : locale === "ur"
+                    ? "نیت کے بارے میں حدیث"
+                    : "حديث عن النية",
+              ],
+              [
+                "simple",
+                locale === "en"
+                  ? "Explain Quran 2:255"
+                  : locale === "ur"
+                    ? "آیت 2:255 کی وضاحت کریں"
+                    : "اشرح الآية 2:255",
+              ],
+            ].map(([nextMode, prompt]) => (
+              <button
+                key={nextMode}
+                onClick={() => {
+                  setMode(nextMode);
+                  setQuestion(prompt);
+                  composer.current?.focus();
+                }}
+              >
+                <BookOpen size={18} />
+                <span>{prompt}</span>
+                <ArrowUpRight size={16} />
               </button>
             ))}
           </div>
@@ -371,35 +523,123 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
       )}
 
       <div className="chat-turns" aria-busy={busy}>
-        {turns.map((turn,index)=>(
-          <div className="chat-turn" ref={index===turns.length-1?latestTurn:null} key={`${index}-${turn.question}`}>
-            <div className="user-message" dir="auto">{turn.question}</div>
+        {turns.map((turn, index) => (
+          <div
+            className="chat-turn"
+            ref={index === turns.length - 1 ? latestTurn : null}
+            key={`${index}-${turn.question}`}
+          >
+            <div className="user-message" dir="auto">
+              {turn.question}
+            </div>
             <div className="assistant-message">
-              <div className="assistant-label"><Sparkles size={19}/> Quran -EXA <span>{d.explanation}</span></div>
-              {turn.error&&<div className="notice">{turn.error} {index===turns.length-1&&<button type="button" className="text-link" disabled={busy} onClick={()=>send(turn.question,true)}><RotateCcw size={15}/>{d.regenerate}</button>}</div>}
-              {turn.answer&&(
+              <div className="assistant-label">
+                <span aria-hidden="true" className="exa-ai" />{" "}
+                <bdi>Quran -EXA</bdi> <small>{d.explanation}</small>
+              </div>
+              {turn.error && (
+                <div className="notice">
+                  {turn.error}{" "}
+                  {index === turns.length - 1 && (
+                    <button
+                      type="button"
+                      className="text-link"
+                      disabled={busy}
+                      onClick={() => send(turn.question, true)}
+                    >
+                      <RotateCcw size={15} />
+                      {d.regenerate}
+                    </button>
+                  )}
+                </div>
+              )}
+              {turn.answer && (
                 <>
-                  <div lang={turn.answer.language} dir={turn.answer.language==='en'?'ltr':'rtl'}>
-                    {turn.answer.claims.map((claim,claimIndex)=>(
+                  <div
+                    lang={turn.answer.language}
+                    dir={turn.answer.language === "en" ? "ltr" : "rtl"}
+                  >
+                    {turn.answer.claims.map((claim, claimIndex) => (
                       <div key={claimIndex} className="answer-claim">
-                        <p><Typewriter text={claim.text} animate={animated&&index===turns.length-1}/></p>
+                        <p>
+                          <Typewriter
+                            delay={claimIndex * 650}
+                            text={claim.text}
+                            animate={animated && index === turns.length - 1}
+                          />
+                        </p>
                         <div className="citation-tags">
-                          {claim.sourceIds.map(sourceId=>{
-                            const found=turn.answer?.sources.find(source=>source.id===sourceId);
-                            return found?<a key={sourceId} href={`#source-${index}-${sourceId}`}>{sourceLabel(found,locale)}</a>:null;
+                          {claim.sourceIds.map((sourceId) => {
+                            const found = turn.answer?.sources.find(
+                              (source) => source.id === sourceId,
+                            );
+                            return found ? (
+                              <a
+                                key={sourceId}
+                                href={`#source-${index}-${sourceId}`}
+                              >
+                                <sup>
+                                  {turn.answer!.sources.indexOf(found) + 1}
+                                </sup>
+                                {sourceLabel(found, locale)}
+                              </a>
+                            ) : null;
                           })}
                         </div>
                       </div>
                     ))}
                   </div>
 
-                  {!!turn.answer.sources.length&&(
+                  {turn.answer.online && (
+                    <p className="lookup-state">
+                      <Globe2 size={14} />
+                      {turn.answer.online.sourceIds.length
+                        ? locale === "ur"
+                          ? "آن لائن قرآن کے حوالے مقامی متن سے ملائے گئے"
+                          : locale === "ar"
+                            ? "طوبقت مراجع الويب مع النص المحلي"
+                            : "Quran references matched to our library"
+                        : locale === "ur"
+                          ? "صرف مقامی ماخذ استعمال کیے گئے"
+                          : locale === "ar"
+                            ? "استُخدمت المصادر المحلية فقط"
+                            : "Local sources only · " +
+                              (turn.answer.online.state === "unavailable"
+                                ? "online index unavailable"
+                                : "no additional online references used")}
+                    </p>
+                  )}
+                  {!!turn.answer.sources.length && (
                     <>
-                      <h3 className="chat-source-title"><ShieldCheck size={16}/>{d.sources}</h3>
+                      <h3 className="chat-source-title">
+                        <ShieldCheck size={16} />
+                        {d.sources}
+                      </h3>
                       <div className="chat-source-cards">
-                        {turn.answer.sources.map(source=>(
-                          <div key={source.id} id={`source-${index}-${source.id}`}>
-                            <SourceCard source={source} compact/>
+                        {turn.answer.sources.map((source, number) => (
+                          <div
+                            key={source.id}
+                            id={`source-${index}-${source.id}`}
+                          >
+                            <div className="source-ribbon">
+                              <span>{number + 1}</span>
+                              <Link href={`/${locale}${source.url}`}>
+                                {sourceLabel(source, locale)}
+                              </Link>
+                              {turn.answer?.online?.sourceIds?.includes(
+                                source.id,
+                              ) &&
+                                source.kind === "quran" && (
+                                  <a
+                                    href={`https://quran.com/${Number(source.surah)}/${Number(source.ayah)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    Quran.com ↗
+                                  </a>
+                                )}
+                            </div>
+                            <SourceCard source={source} compact />
                           </div>
                         ))}
                       </div>
@@ -409,85 +649,168 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
                   <div className="answer-actions">
                     <button
                       aria-label={d.copy}
-                      onClick={async()=>{
-                        try{
-                          await navigator.clipboard.writeText(turn.answer!.claims.map(c=>c.text).join('\n\n'));
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(
+                            turn.answer!.claims.map((c) => c.text).join("\n\n"),
+                          );
                           toast.success(d.copied);
-                        }catch{
+                        } catch {
                           toast.error(d.tryAgain);
                         }
                       }}
                     >
-                      <Copy size={16}/>
+                      <Copy size={16} />
                     </button>
                     <button
                       aria-label={d.share}
-                      onClick={async()=>{
-                        const text=turn.answer!.claims.map(c=>c.text).join('\n\n');
-                        try{
-                          if(navigator.share)await navigator.share({title:'Quran -EXA',text});
-                          else{
+                      onClick={async () => {
+                        const text = turn
+                          .answer!.claims.map((c) => c.text)
+                          .join("\n\n");
+                        try {
+                          if (navigator.share)
+                            await navigator.share({
+                              title: "Quran -EXA",
+                              text,
+                            });
+                          else {
                             await navigator.clipboard.writeText(text);
                             toast.success(d.copied);
                           }
-                        }catch{}
+                        } catch {}
                       }}
                     >
-                      <Share2 size={16}/>
+                      <Share2 size={16} />
                     </button>
-                    <button aria-label={d.helpful} onClick={()=>feedback(turn.answer!,'helpful')}>
-                      <ThumbsUp size={16}/>
+                    <button
+                      aria-label={d.helpful}
+                      onClick={() => feedback(turn.answer!, "helpful")}
+                    >
+                      <ThumbsUp size={16} />
                     </button>
-                    <button aria-label={d.report} onClick={()=>setReport(turn.answer!)}>
-                      <Flag size={16}/>
+                    <button
+                      aria-label={d.report}
+                      onClick={() => setReport(turn.answer!)}
+                    >
+                      <Flag size={16} />
                     </button>
-                    {index===turns.length-1&&(
-                      <button disabled={busy} onClick={()=>send(turn.question,true)}>
-                        <RotateCcw size={16}/>{d.regenerate}
+                    {index === turns.length - 1 && (
+                      <button
+                        disabled={busy}
+                        onClick={() => send(turn.question, true)}
+                      >
+                        <RotateCcw size={16} />
+                        {d.regenerate}
                       </button>
                     )}
                   </div>
 
                   <div className="followups">
-                    {(turn.answer.suggestions||[]).map(suggestion=>(
-                      <button disabled={busy} key={suggestion} onClick={()=>{setQuestion(suggestion);composer.current?.focus()}}>{suggestion}</button>
+                    {(turn.answer.suggestions || []).map((suggestion) => (
+                      <button
+                        disabled={busy}
+                        key={suggestion}
+                        onClick={() => {
+                          setQuestion(suggestion);
+                          composer.current?.focus();
+                        }}
+                      >
+                        {suggestion}
+                      </button>
                     ))}
                   </div>
                 </>
               )}
-              {turn.sources?.map(source=><SourceCard key={source.id} source={source} compact/>)}
+              {turn.sources?.map((source) => (
+                <SourceCard key={source.id} source={source} compact />
+              ))}
             </div>
           </div>
         ))}
       </div>
 
-      {busy&&!turns.at(-1)?.answer&&!turns.at(-1)?.error&&<div className="chat-loading" role="status"><span className="orbit" aria-hidden="true"><i/><i/><i/></span>{locale==='en'?'Checking sources':locale==='ur'?'حوالے دیکھے جا رہے ہیں':'جارٍ التحقق من المصادر'}</div>}
-
+      {busy && !turns.at(-1)?.answer && !turns.at(-1)?.error && (
+        <div className="chat-loading" role="status">
+          <span className="exa-ai" aria-hidden="true" />
+          <span className="orbit" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          {locale === "en"
+            ? "Checking sources"
+            : locale === "ur"
+              ? "حوالے دیکھے جا رہے ہیں"
+              : "جارٍ التحقق من المصادر"}
+        </div>
+      )}
 
       <div className="composer-wrap">
-        {attached&&(
+        {attached && (
           <div className="attached-context">
-            <BookOpen size={16}/>{sourceLabel(attached,locale)}
-            <button aria-label={d.remove} onClick={()=>setAttached(null)}><X size={16}/></button>
+            <BookOpen size={16} />
+            {sourceLabel(attached, locale)}
+            <button aria-label={d.remove} onClick={() => setAttached(null)}>
+              <X size={16} />
+            </button>
           </div>
         )}
-        <form className="composer" onSubmit={event=>{event.preventDefault();send()}}>
-          <textarea ref={composer}
+        <form
+          className="composer"
+          onSubmit={(event) => {
+            event.preventDefault();
+            send();
+          }}
+        >
+          <textarea
+            ref={composer}
             maxLength={1800}
             minLength={2}
             rows={2}
             dir="auto"
             value={question}
-            onChange={event=>{queued.current='';setQuestion(event.target.value)}}
+            onChange={(event) => {
+              queued.current = "";
+              setQuestion(event.target.value);
+            }}
             aria-label={d.question}
             placeholder={d.askHint}
-            onKeyDown={event=>{
-              if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing
+              ) {
                 event.preventDefault();
                 send();
               }
             }}
           />
+          <div className="online-tools">
+            <button
+              type="button"
+              aria-pressed={online}
+              disabled={busy}
+              onClick={() => setOnline(!online)}
+            >
+              <Globe2 size={15} />
+              {locale === "ur"
+                ? "قرآن ویب تلاش"
+                : locale === "ar"
+                  ? "بحث قرآني على الويب"
+                  : "Quran web search"}
+            </button>
+            {online && (
+              <small>
+                {locale === "ur"
+                  ? "صرف منتخب قرآنی موضوعات"
+                  : locale === "ar"
+                    ? "موضوعات قرآنية محددة فقط"
+                    : "Approved topics only · Al Quran Cloud"}
+              </small>
+            )}
+          </div>
           <div className="composer-bottom">
             <div>
               <Choice
@@ -495,84 +818,136 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
                 value={mode}
                 onChange={setMode}
                 options={[
-                  {value:'ask',label:d.ask},
-                  {value:'explain',label:d.explain},
-                  {value:'simple',label:d.simple},
-                  {value:'find',label:d.find},
-                  {value:'hadith',label:d.hadith},
-                  {value:'compare',label:d.compare},
-                  {value:'tafsir',label:d.tafsir},
+                  { value: "ask", label: d.ask },
+                  { value: "explain", label: d.explain },
+                  { value: "simple", label: d.simple },
+                  { value: "find", label: d.find },
+                  { value: "hadith", label: d.hadith },
+                  { value: "compare", label: d.compare },
+                  { value: "tafsir", label: d.tafsir },
                 ]}
               />
               <Choice
                 label={d.answerLanguage}
                 value={prefs.aiLanguage}
-                onChange={value=>setPrefs({...prefs,aiLanguage:value as any})}
+                onChange={(value) =>
+                  setPrefs({ ...prefs, aiLanguage: value as any })
+                }
                 options={languageOptions(locale)}
               />
             </div>
-            {busy?(
-              <button type="button" className="send-button" aria-label={d.stop} onClick={()=>abort.current?.abort()}>
-                <Square size={17}/>
+            {busy ? (
+              <button
+                type="button"
+                className="send-button"
+                aria-label={d.stop}
+                onClick={() => abort.current?.abort()}
+              >
+                <Square size={17} />
               </button>
-            ):(
-              <button type="submit" className="send-button" disabled={question.trim().length<2} aria-label={d.send}>
-                <ArrowUp size={21}/>
+            ) : (
+              <button
+                type="submit"
+                className="send-button"
+                disabled={question.trim().length < 2}
+                aria-label={d.send}
+              >
+                <ArrowUp size={21} />
               </button>
             )}
           </div>
         </form>
-        <p className="composer-note"><ShieldCheck size={13}/><bdi>Auronix Intelligence</bdi> · {d.sourceNote}</p>
-        {!signedIn&&(
+        <p className="composer-note">
+          <ShieldCheck size={13} />
+          <bdi>Auronix Intelligence</bdi> · {d.sourceNote}
+        </p>
+        {!signedIn && (
           <div className="guest-chat-note">
             <p>{d.guestChatNote}</p>
-            <p>{remaining===null?d.guestQuota:`${remaining.toLocaleString(locale)} / 10 ${d.messagesLeft}`}</p>
+            <p>
+              {remaining === null
+                ? d.guestQuota
+                : `${remaining.toLocaleString(locale)} / 10 ${d.messagesLeft}`}
+            </p>
             <Link className="text-link" href={`/${locale}/login`}>
-              {locale==='ur'?'کھاتے کے ساتھ ہم آہنگ کریں':locale==='ar'?'سجّل الدخول للمزامنة':'Sign in to sync across devices'}
+              {locale === "ur"
+                ? "کھاتے کے ساتھ ہم آہنگ کریں"
+                : locale === "ar"
+                  ? "سجّل الدخول للمزامنة"
+                  : "Sign in to sync across devices"}
             </Link>
           </div>
         )}
       </div>
 
-      <Dialog open={!!report} onOpenChange={()=>setReport(null)}>
+      <Dialog open={!!report} onOpenChange={() => setReport(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{d.reportTitle}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{d.reportTitle}</DialogTitle>
+          </DialogHeader>
           <Choice
             label={d.reportReasons}
             value={reason}
             onChange={setReason}
             options={[
-              {value:'citation',label:locale==='ur'?'حوالہ':'Citation'},
-              {value:'translation',label:d.translation},
-              {value:'explanation',label:d.explanation},
-              {value:'other',label:locale==='ur'?'دیگر':locale==='ar'?'أخرى':'Other'},
+              {
+                value: "citation",
+                label: locale === "ur" ? "حوالہ" : "Citation",
+              },
+              { value: "translation", label: d.translation },
+              { value: "explanation", label: d.explanation },
+              {
+                value: "other",
+                label:
+                  locale === "ur" ? "دیگر" : locale === "ar" ? "أخرى" : "Other",
+              },
             ]}
           />
-          <textarea maxLength={1500} value={details} onChange={event=>setDetails(event.target.value)} placeholder={d.reportDetails}/>
+          <textarea
+            maxLength={1500}
+            value={details}
+            onChange={(event) => setDetails(event.target.value)}
+            placeholder={d.reportDetails}
+          />
           <button
             className="button primary"
             disabled={reportBusy}
-            onClick={async()=>{
-              if(!report)return;
+            onClick={async () => {
+              if (!report) return;
               setReportBusy(true);
-              await feedback(report,'report');
+              await feedback(report, "report");
               setReportBusy(false);
             }}
           >
-            {reportBusy?<LoaderCircle className="spin" size={16}/>:null}{d.submit}
+            {reportBusy ? <LoaderCircle className="spin" size={16} /> : null}
+            {d.submit}
           </button>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!rename} onOpenChange={()=>setRename(null)}>
+      <Dialog open={!!rename} onOpenChange={() => setRename(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{d.rename}</DialogTitle></DialogHeader>
-          <input maxLength={65} value={newName} onChange={event=>setNewName(event.target.value)}/>
+          <DialogHeader>
+            <DialogTitle>{d.rename}</DialogTitle>
+          </DialogHeader>
+          <input
+            maxLength={65}
+            value={newName}
+            onChange={(event) => setNewName(event.target.value)}
+          />
           <button
             className="button primary"
             disabled={!newName.trim()}
-            onClick={async()=>{
-              if(rename&&await save(rename.id,'chat',{...rename.value,title:newName.trim(),updatedAt:Date.now()}))setRename(null);
+            onClick={async () => {
+              if (
+                rename &&
+                (await save(rename.id, "chat", {
+                  ...rename.value,
+                  title: newName.trim(),
+                  updatedAt: Date.now(),
+                }))
+              )
+                setRename(null);
             }}
           >
             {d.save}
