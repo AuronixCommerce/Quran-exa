@@ -147,7 +147,7 @@ export function Reader({
   prev?: string;
   next?: string;
 }) {
-  const { locale, d, prefs, setPrefs, save, ready } = useQ();
+  const { locale, d, prefs, setPrefs, save, ready, signedIn } = useQ();
   const [query, setQuery] = useState(""),
     [page, setPage] = useState(
       initialAyah ? Math.floor((initialAyah - 1) / 20) : 0,
@@ -214,24 +214,28 @@ export function Reader({
   }, [page, query, surah.id, initialAyah]);
   useEffect(() => {
     if (!ready || query) return;
-    const timer = window.setTimeout(
-      () =>
-        void save("history:" + surah.id, "history", {
-          title:
-            (locale === "en" ? surah.transliteration : surah.name) +
-            " " +
-            surah.id +
-            ":" +
-            position,
-          url: "/quran/" + surah.slug + "/" + position,
-          surah: surah.id,
-          ayah: position,
-          total: surah.total_verses,
-        }),
-      420,
-    );
+    const persist = () =>
+      void save("history:" + surah.id, "history", {
+        title:
+          (locale === "en" ? surah.transliteration : surah.name) +
+          " " +
+          surah.id +
+          ":" +
+          position,
+        url: "/quran/" + surah.slug + "/" + position,
+        surah: surah.id,
+        ayah: position,
+        total: surah.total_verses,
+      });
+    // Guest history is local. Commit it synchronously so fast navigation
+    // cannot cancel a just-reached verse. Coalesce remote writes.
+    if (!signedIn) {
+      persist();
+      return;
+    }
+    const timer = window.setTimeout(persist, 420);
     return () => clearTimeout(timer);
-  }, [ready, position, surah.id, locale, query]);
+  }, [ready, position, surah.id, locale, query, signedIn]);
   useEffect(
     () => () => {
       audio.current?.pause();
@@ -248,15 +252,13 @@ export function Reader({
       setPage(targetPage);
       setTimeout(
         () =>
-          document
-            .getElementById(`ayah-${value}`)
-            ?.scrollIntoView({
-              behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-                .matches
-                ? "instant"
-                : "smooth",
-              block: "center",
-            }),
+          document.getElementById(`ayah-${value}`)?.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+              .matches
+              ? "instant"
+              : "smooth",
+            block: "center",
+          }),
         100,
       );
     }
