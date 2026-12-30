@@ -69,7 +69,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
 
   const abort=useRef<AbortController|null>(null);
   const composer=useRef<HTMLTextAreaElement>(null);
-  const bottom=useRef<HTMLDivElement>(null);
+  const latestTurn=useRef<HTMLDivElement>(null);
   const follow=useRef(true);
   const restored=useRef(false);
 
@@ -109,17 +109,15 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
   },[chats,initialQuestion,context,turns.length]);
 
   useEffect(()=>{
-    const onScroll=()=>{
-      follow.current=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-220;
-    };
-    window.addEventListener('scroll',onScroll,{passive:true});
-    onScroll();
-    return()=>window.removeEventListener('scroll',onScroll);
-  },[]);
-
-  useEffect(()=>{
-    if(turns.length&&follow.current)bottom.current?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'end'});
-  },[turns,busy]);
+    // Reveal the newest question below both sticky bars. Never chase the
+    // growing response while someone is reading or scrolling to a source.
+    if(!turns.length||!follow.current)return;
+    const frame=requestAnimationFrame(()=>{
+      latestTurn.current?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
+      follow.current=false;
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[turns.length,id,busy]);
 
   useEffect(()=>()=>abort.current?.abort(),[]);
 
@@ -374,7 +372,7 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
 
       <div className="chat-turns" aria-busy={busy}>
         {turns.map((turn,index)=>(
-          <div className="chat-turn" key={`${index}-${turn.question}`}>
+          <div className="chat-turn" ref={index===turns.length-1?latestTurn:null} key={`${index}-${turn.question}`}>
             <div className="user-message" dir="auto">{turn.question}</div>
             <div className="assistant-message">
               <div className="assistant-label"><Sparkles size={19}/> Quran - Exa <span>{d.explanation}</span></div>
@@ -463,8 +461,8 @@ export function Chat({initialQuestion='',context}:{initialQuestion?:string;conte
         ))}
       </div>
 
-      {busy&&<div className="chat-loading" role="status"><span className="orbit" aria-hidden="true"><i/><i/><i/></span>{locale==='en'?'Checking sources':locale==='ur'?'حوالے دیکھے جا رہے ہیں':'جارٍ التحقق من المصادر'}</div>}
-      <div ref={bottom} className="scroll-anchor"/>
+      {busy&&!turns.at(-1)?.answer&&!turns.at(-1)?.error&&<div className="chat-loading" role="status"><span className="orbit" aria-hidden="true"><i/><i/><i/></span>{locale==='en'?'Checking sources':locale==='ur'?'حوالے دیکھے جا رہے ہیں':'جارٍ التحقق من المصادر'}</div>}
+
 
       <div className="composer-wrap">
         {attached&&(

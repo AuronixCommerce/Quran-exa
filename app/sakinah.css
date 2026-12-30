@@ -1273,3 +1273,38 @@ body footer {
     line-height: 1.85;
   }
 }
+@media (min-width: 761px) {
+  .vista:before {
+    mask-image: linear-gradient(to left, black 51%, transparent 69%);
+  }
+}
+.chat-turn,
+.chat-source-cards > div {
+  scroll-margin-top: 164px;
+}
+.chat-source-cards > div:only-child {
+  grid-column: 1/-1;
+}
+.chat-source-cards > div:target .passage-card {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.answer-actions button {
+  border-radius: 14px;
+  min-height: 42px;
+  min-width: 42px;
+}
+@media (min-width: 761px) {
+  .reader-toolbar {
+    align-items: center;
+  }
+}
+.reading-progress [role="progressbar"] {
+  background: var(--secondary);
+}
+@media (max-width: 760px) {
+  .chat-turn,
+  .chat-source-cards > div {
+    scroll-margin-top: 142px;
+  }
+}
