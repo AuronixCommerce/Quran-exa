@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { adminIdentity, configured } from "@/lib/quranexa/admin";
-import { authApp } from "@/lib/quranexa/firebase-admin";
-import { getAuth } from "firebase-admin/auth";
+import { listReaders } from "@/lib/quranexa/firebase-admin";
+
 import { sameOrigin } from "@/lib/quranexa/server";
 import {
   records,
@@ -34,25 +34,25 @@ export async function GET(req: Request) {
     if (section === "activity") return reply({ actor, items: await events() });
     if (section === "users") {
       if (cursor && cursor.length > 2048) return reply({}, 400);
-      const result = await getAuth(authApp()).listUsers(30, cursor);
+      const result = await listReaders(30, cursor);
       return reply({
         actor,
         cursor: result.pageToken || null,
         items: result.users.map((u) => ({
-          id: u.uid,
+          id: u.localId,
           name: u.displayName,
           email: u.email,
           verified: u.emailVerified,
           disabled: u.disabled,
-          created: u.metadata.creationTime,
-          last: u.metadata.lastSignInTime,
+          created: Number(u.createdAt || 0),
+          last: Number(u.lastLoginAt || 0),
         })),
       });
     }
     if (section === "library")
       return reply({
         actor,
-        collections: catalog.map((c:{id:string;books:unknown[]}) => ({
+        collections: catalog.map((c: { id: string; books: unknown[] }) => ({
           name: c.id,
           books: c.books.length,
         })),
@@ -63,9 +63,7 @@ export async function GET(req: Request) {
       records("feedback").catch(() => null),
       records("corrections").catch(() => null),
       events().catch(() => null),
-      getAuth(authApp())
-        .listUsers(1)
-        .catch(() => null),
+      listReaders(1).catch(() => null),
     ]);
     return reply({
       actor,
