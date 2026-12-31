@@ -288,7 +288,7 @@ export function Chat({
       follow.current = true;
       const chatId = id || "chat:" + crypto.randomUUID();
       const base = regenerate ? turns.slice(0, -1) : turns;
-      const completed = [...base, { question: trimmed, cue }];
+      const completed: Turn[] = [...base, { question: trimmed, cue }];
       setId(chatId);
       setQuestion("");
       setTurns(completed);
@@ -487,7 +487,7 @@ export function Chat({
   }
 
   function restoreTurns(stored: Turn[] = []) {
-    return stored.map((t) => {
+    return stored.map<Turn>((t) => {
       const cue = t.error ? conversationCue(t.question) : null;
       return cue ? { question: t.question, cue } : t;
     });
