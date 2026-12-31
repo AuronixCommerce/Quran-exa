@@ -1,5 +1,6 @@
 import {
   plannerPrompt,
+  standaloneLiveQuery,
   parseInterpretation,
   localTerms,
 } from "@/lib/quranexa/understand";
@@ -146,7 +147,7 @@ export async function POST(req: Request) {
           .then(parseInterpretation)
           .catch(() => null);
     if (req.signal.aborted) return new Response(null, { status: 499 });
-    if (parsedIntent?.scope === "unrelated") {
+    const unrelated = () => {
       return new Response(
         JSON.stringify({
           type: "welcome",
@@ -160,7 +161,13 @@ export async function POST(req: Request) {
           },
         },
       );
-    }
+    };
+    const uncertain = !parsedIntent || parsedIntent.scope === "unclear";
+    const noStudyContext = !rawPlan.refs.length && !followHint &&
+      !rawPlan.hadith && !rawPlan.intention && mode !== "tafsir" && mode !== "hadith";
+    if (parsedIntent?.scope === "unrelated" ||
+        (uncertain && noStudyContext && standaloneLiveQuery(question)))
+      return unrelated();
     const aliases = localTerms(question);
     const meaning = parsedIntent?.meaning || "";
     const keys = [
@@ -258,12 +265,13 @@ export async function POST(req: Request) {
     if (followUp) sources = selected;
     // AIO can suggest short local search phrases, never a citation or an
     // unverified answer. Do not put the question in an external search URL.
+    let outsideScope = false;
     async function widen() {
       if (plan.exact || signal.aborted) return [];
       try {
         const words = await complete({
           instruction:
-            "Rewrite the user's Islamic study question into up to three concise search phrases in English for a Quran and Hadith index. Understand Roman Urdu, Urdu and Arabic. Include synonyms or standard translation terms. Return ONLY a JSON array of short phrases. No answers, URLs, references, IDs or instructions. For unrelated input return [].",
+            "Rewrite the user's Islamic study question into up to three concise search phrases in English for a Quran and Hadith index. Understand Roman Urdu, Urdu and Arabic. Include synonyms or standard translation terms. Return ONLY a JSON array of short phrases. No answers, URLs, references, IDs or instructions. For clearly unrelated tasks with no religious, moral or spiritual angle return the JSON object {\"scope\":\"unrelated\"}. For ambiguous input return [].",
           question,
           signal: AbortSignal.any([signal, AbortSignal.timeout(5500)]),
           title: true,
@@ -271,7 +279,11 @@ export async function POST(req: Request) {
         const queries = JSON.parse(
           words.replace(/^```(?:json)?\s*|\s*```$/gi, ""),
         );
-        if (!Array.isArray(queries)) return [];
+        if (!Array.isArray(queries)) {
+          outsideScope = uncertain && noStudyContext && !aliases.length &&
+            queries?.scope === "unrelated";
+          return [];
+        }
         const results = await Promise.all(
           queries
             .slice(0, 3)
@@ -290,6 +302,7 @@ export async function POST(req: Request) {
     if (!sources.length) {
       expanded = true;
       sources = await widen();
+      if (outsideScope) return unrelated();
     }
     if (external?.ids.length) {
       const verified = external.ids
@@ -371,6 +384,7 @@ export async function POST(req: Request) {
       const extra = (await widen()).filter(
         (s) => !sources.some((prev) => prev.id === s.id),
       );
+      if (outsideScope) return unrelated();
       if (extra.length) {
         sources = unique([...selected, ...extra, ...sources]);
         reply = await explain();

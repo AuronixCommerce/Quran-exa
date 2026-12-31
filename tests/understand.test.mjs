@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { localTerms, parseInterpretation } from "../lib/quranexa/understand.ts";
+import { localTerms, parseInterpretation, standaloneLiveQuery } from "../lib/quranexa/understand.ts";
 import { searchPlan, welcome } from "../lib/quranexa/intent.ts";
 
 test("Roman Urdu variants can retrieve local passages even when interpretation times out", () => {
@@ -52,4 +52,11 @@ test("Only short text queries and constrained candidate IDs may enter local sear
   assert.deepEqual(r.terms, ["forgiveness"]);
   assert.deepEqual(r.candidates, ["quran:39:53", "hadith:bukhari:1"]);
   assert.equal(r.claims, undefined);
+});
+
+test("Live requests have a fallback if the planner cannot return JSON", () => {
+  for (const q of ["aj lahore ka weather kesa h barish hogi?", "kal barish hogi?", "آج موسم کیسا ہے؟", "live score", "weather tomorrow"])
+    assert.equal(standaloneLiveQuery(q), true, q);
+  for (const q of ["barish ki dua", "aj barish me nmz kaisay parhu", "آج بارش میں نماز کیسے پڑھیں؟", "will it rain and what dua should I say?", "is betting on the match score allowed?", "barish Allah ki rehmat hai?", "i don't understand this"])
+    assert.equal(standaloneLiveQuery(q), false, q);
 });

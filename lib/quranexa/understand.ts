@@ -72,3 +72,16 @@ export function localTerms(q: string) {
     .map(([, t]) => t)
     .slice(0, 3);
 }
+
+// If the upstream assistant treats a live-information request as a web
+// action, it may return no JSON. Recognise only narrow, standalone requests.
+// Never apply this fallback to a question with a study or worship signal.
+export function standaloneLiveQuery(question: string) {
+  const q = question.toLowerCase().normalize("NFKC")
+    .replace(/[\u064b-\u065f\u0670]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  if (q.length > 125 || localTerms(q).length ||
+      /\b(?:islam\w*|muslim\w*|deen|qur\w*|qura?n|hadee?s|hadith|sunn\w*|allah|prophet|nabi|religio\w*|spiritual\w*|god|faith|du+a\w*|supplication|pray\w*|salah|fajr|asr|maghrib|isha|masjid|mosque|fast\w*|jumma\w*|jamaat|ramadan|ramzan|eid|halal|haram|halaal|haraam|jaiz|jaez|h[au]k[au]?m|sin|ruling|permissible|bet\w*|gambl\w*|surah?|aya[ht]|verse)\b|اسلام|قرآن|قران|حدیث|حديث|نماز|صل[او]|مسجد|دعا|اللہ|الله|حکم|حلال|حرام|جائز|روزہ|رمضان|صوم|عباد|سنت|آیت/.test(q))
+    return false;
+  return /\b(?:weather forecast|weather today|weather tomorrow|will it rain|live score|match score|cricket score)\b|\b(?:weather|mausam|mosam|barish|baarish|rain)\b.*\b(?:forecast|today|tomorrow|tonight|now|k[ae]is[ay]|kes[ay]|hog[ai]|kab|kal|aaj|aj)\b|\b(?:aaj|aj|kal|today|tomorrow|current|what s|what is)\b.*\b(?:weather|mausam|mosam|barish|baarish|match ka score)\b|(?:آج|کل|اليوم|غدا).*(?:موسم|بارش|الطقس)|(?:موسم|الطقس).*(?:کیسا|آج|اليوم)/.test(q);
+}
