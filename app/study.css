@@ -516,3 +516,35 @@
     }
   }
 }
+.library-selector {
+  margin: 12px 0 16px;
+  color: var(--muted-foreground);
+  font-size: 0.88rem;
+}
+.library-selector button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  text-align: start;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+.library-selector button svg:last-child {
+  transition: transform 0.25s ease;
+}
+.library-selector button:hover svg:last-child {
+  transform: translateX(4px);
+}
+[dir="rtl"] .library-selector button svg:last-child {
+  transform: scaleX(-1);
+}
+.library-selector p {
+  margin: 0 0 14px;
+  line-height: 1.5;
+}

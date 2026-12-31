@@ -22,7 +22,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import { auth, firebaseReady, googleProvider } from "@/lib/quranexa/firebase";
+import {
+  auth as readerAuth,
+  earlierAuth,
+  hasReaderProject,
+  firebaseReady,
+  googleProvider,
+} from "@/lib/quranexa/firebase";
 import { useQ } from "./context";
 
 function authMessage(error: unknown, locale: string) {
@@ -73,6 +79,10 @@ function authMessage(error: unknown, locale: string) {
 export function Login() {
   const { locale, d, signedIn, user } = useQ();
   const router = useRouter();
+  const [earlier, setEarlier] = useState(false);
+  const auth = earlier ? earlierAuth : readerAuth;
+  const tr = (en: string, ur: string, ar: string) =>
+    locale === "ur" ? ur : locale === "ar" ? ar : en;
   const [mode, setMode] = useState<"login" | "signup">("login"),
     [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
@@ -167,19 +177,25 @@ export function Login() {
         <h1>
           {locale === "ur"
             ? "قرآن کے ساتھ اپنا سفر محفوظ رکھیں۔"
-            : "Your Quran journey, beautifully connected."}
+            : locale === "ar"
+              ? "رحلتك مع القرآن في مكان واحد."
+              : "Your Quran journey, beautifully connected."}
         </h1>
         <p>
           {locale === "ur"
             ? "گفتگو، محفوظ آیات، مطالعے کی تاریخ اور ترجیحات اپنے کھاتے کے ساتھ ہم آہنگ کریں۔"
-            : "Sync conversations, bookmarks, reading history and preferences across your Quran -EXA account."}
+            : locale === "ar"
+              ? "زامن المحادثات والمحفوظات وسجل القراءة والتفضيلات عبر أجهزتك."
+              : "Sync conversations, bookmarks, reading history and preferences across your Quran -EXA account."}
         </p>
         <div className="auth-trust">
           <ShieldCheck />
           <span>
             {locale === "ur"
               ? "نجی کھاتا · محفوظ ہم آہنگی"
-              : "Private account · secure sync"}
+              : locale === "ar"
+                ? "حساب خاص · مزامنة آمنة"
+                : "Private account · secure sync"}
           </span>
         </div>
       </div>
@@ -192,27 +208,79 @@ export function Login() {
               {mode === "login"
                 ? locale === "ur"
                   ? "خوش آمدید"
-                  : "Welcome back"
+                  : locale === "ar"
+                    ? "مرحبًا بعودتك"
+                    : "Welcome back"
                 : locale === "ur"
                   ? "نیا کھاتا"
-                  : "Create your account"}
+                  : locale === "ar"
+                    ? "أنشئ حسابك"
+                    : "Create your account"}
             </h2>
           </div>
         </div>
-        <div className="auth-switch">
-          <button
-            className={mode === "login" ? "active" : ""}
-            onClick={() => setMode("login")}
-          >
-            {locale === "ur" ? "داخل ہوں" : "Sign in"}
-          </button>
-          <button
-            className={mode === "signup" ? "active" : ""}
-            onClick={() => setMode("signup")}
-          >
-            {locale === "ur" ? "کھاتا بنائیں" : "Sign up"}
-          </button>
-        </div>
+        {hasReaderProject && (
+          <div className="library-selector">
+            <button
+              type="button"
+              disabled={busy}
+              aria-pressed={earlier}
+              onClick={() => {
+                setEarlier(!earlier);
+                setMode("login");
+                setPassword("");
+                setShow(false);
+              }}
+            >
+              <BookOpen size={16} />
+              {earlier
+                ? tr(
+                    "Return to Quran -EXA",
+                    "Quran -EXA پر واپس جائیں",
+                    "العودة إلى Quran -EXA",
+                  )
+                : tr(
+                    "Open an earlier account",
+                    "پرانے کھاتے میں داخل ہوں",
+                    "استخدام حساب سابق",
+                  )}
+              <ArrowRight size={15} />
+            </button>
+            {earlier && (
+              <p role="status">
+                {tr(
+                  "Sign in with your original method to access your earlier bookmarks and chats.",
+                  "اپنی پرانی گفتگو اور محفوظ آیات کے لیے پہلے والا طریقہ استعمال کریں۔",
+                  "استخدم طريقة الدخول السابقة للوصول إلى محادثاتك ومحفوظاتك.",
+                )}
+              </p>
+            )}
+          </div>
+        )}
+        {!earlier && (
+          <div className="auth-switch">
+            <button
+              className={mode === "login" ? "active" : ""}
+              onClick={() => setMode("login")}
+            >
+              {locale === "ur"
+                ? "داخل ہوں"
+                : locale === "ar"
+                  ? "تسجيل الدخول"
+                  : "Sign in"}
+            </button>
+            <button
+              className={mode === "signup" ? "active" : ""}
+              onClick={() => setMode("signup")}
+            >
+              {locale === "ur"
+                ? "کھاتا بنائیں"
+                : locale === "ar"
+                  ? "إنشاء حساب"
+                  : "Sign up"}
+            </button>
+          </div>
+        )}
         <button className="google-auth" disabled={busy} onClick={google}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 18 18">
             <path
@@ -239,12 +307,14 @@ export function Login() {
               : "Continue with Google"}
         </button>
         <div className="auth-divider">
-          <span>{locale === "ur" ? "یا" : "or"}</span>
+          <span>{locale === "ur" ? "یا" : locale === "ar" ? "أو" : "or"}</span>
         </div>
         <form onSubmit={submit} className="auth-form">
           {mode === "signup" && (
             <label>
-              <span>{locale === "ur" ? "نام" : "Name"}</span>
+              <span>
+                {locale === "ur" ? "نام" : locale === "ar" ? "الاسم" : "Name"}
+              </span>
               <div className="auth-field">
                 <Sparkles size={17} />
                 <input
@@ -252,13 +322,25 @@ export function Login() {
                   maxLength={80}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder={locale === "ur" ? "آپ کا نام" : "Your name"}
+                  placeholder={
+                    locale === "ur"
+                      ? "آپ کا نام"
+                      : locale === "ar"
+                        ? "اسمك"
+                        : "Your name"
+                  }
                 />
               </div>
             </label>
           )}
           <label>
-            <span>{locale === "ur" ? "ای میل" : "Email"}</span>
+            <span>
+              {locale === "ur"
+                ? "ای میل"
+                : locale === "ar"
+                  ? "البريد الإلكتروني"
+                  : "Email"}
+            </span>
             <div className="auth-field">
               <Mail size={17} />
               <input
@@ -272,7 +354,13 @@ export function Login() {
             </div>
           </label>
           <label>
-            <span>{locale === "ur" ? "خفیہ لفظ" : "Password"}</span>
+            <span>
+              {locale === "ur"
+                ? "خفیہ لفظ"
+                : locale === "ar"
+                  ? "كلمة المرور"
+                  : "Password"}
+            </span>
             <div className="auth-field">
               <LockKeyhole size={17} />
               <input
@@ -297,7 +385,11 @@ export function Login() {
           </label>
           {mode === "login" && (
             <button className="forgot-auth" type="button" onClick={reset}>
-              {locale === "ur" ? "خفیہ لفظ بھول گئے؟" : "Forgot password?"}
+              {locale === "ur"
+                ? "خفیہ لفظ بھول گئے؟"
+                : locale === "ar"
+                  ? "هل نسيت كلمة المرور؟"
+                  : "Forgot password?"}
             </button>
           )}
           <button className="login-button" disabled={busy} type="submit">
@@ -305,20 +397,30 @@ export function Login() {
             {mode === "login"
               ? locale === "ur"
                 ? "داخل ہوں"
-                : "Sign in"
+                : locale === "ar"
+                  ? "تسجيل الدخول"
+                  : "Sign in"
               : locale === "ur"
                 ? "کھاتا بنائیں"
-                : "Create account"}
+                : locale === "ar"
+                  ? "إنشاء حساب"
+                  : "Create account"}
             <ArrowRight size={18} />
           </button>
         </form>
         <Link className="login-guest" href={`/${locale}/ask`}>
-          {locale === "ur" ? "بطور مہمان جاری رکھیں" : "Continue as guest"}
+          {locale === "ur"
+            ? "بطور مہمان جاری رکھیں"
+            : locale === "ar"
+              ? "المتابعة كضيف"
+              : "Continue as guest"}
         </Link>
         <p className="auth-legal">
           {locale === "ur"
             ? "داخل ہو کر آپ Quran -EXA کی رازداری کی پالیسی سے اتفاق کرتے ہیں۔"
-            : "By continuing, you agree to Quran -EXA’s privacy practices."}{" "}
+            : locale === "ar"
+              ? "بالمتابعة، فإنك توافق على سياسة خصوصية Quran -EXA."
+              : "By continuing, you agree to Quran -EXA’s privacy practices."}{" "}
           <Link href={`/${locale}/privacy`}>{d.privacy}</Link>
         </p>
       </div>
@@ -338,6 +440,13 @@ export function Privacy() {
           : locale === "ar"
             ? "يُرسل سؤالك ومقتطفات المصادر ذات الصلة إلى أورونيكس إنتليجنس لإنشاء الإجابة."
             : "When you ask a question, Quran -EXA sends it and selected source excerpts to Auronix Intelligence for an explanation. It can also send your first question to generate a chat title. No account token or saved chat history is forwarded."}
+      </p>
+      <p>
+        {locale === "ur"
+          ? "اختیاری ویب تلاش صرف ایک طے شدہ موضوع القرآ ن کلاؤڈ کو بھیجتی ہے۔ آپ کا پورا سوال نہیں بھیجا جاتا۔"
+          : locale === "ar"
+            ? "يرسل البحث الاختياري كلمة موضوع محددة إلى Al Quran Cloud دون نص سؤالك."
+            : "Optional Quran web search sends one predefined topic to Al Quran Cloud. Your full question stays out of that lookup. Only verse references matched in the local library are used."}
       </p>
       <h2>{d.cookies}</h2>
       <p>

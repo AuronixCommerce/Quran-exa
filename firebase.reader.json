@@ -1,0 +1,4 @@
+{
+  "database": {"rules": "reader.rules.json"},
+  "firestore": {"rules": "reader.firestore.rules"}
+}

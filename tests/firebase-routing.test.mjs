@@ -82,3 +82,61 @@ test("Firebase redirect proxy is confined to matching projects and strips cookie
     "quran-exa-auronix.firebaseapp.com",
   ]);
 });
+
+test("Same UID in different projects cannot select the same chats", async () => {
+  const env = {
+    FIREBASE_AUTH_PROJECT_ID: "quranexaauthpfp",
+    NEXT_PUBLIC_FIREBASE_API_KEY: "first",
+    NEXT_PUBLIC_EXA_READER_KEY: "second",
+  };
+  const now = Math.floor(Date.now() / 1000);
+  const request = (aud, overrides = {}) => {
+    const body = {
+      aud,
+      sub: "same123",
+      iss: "https://securetoken.google.com/" + aud,
+      exp: now + 400,
+      auth_time: now,
+      ...overrides,
+    };
+    return new Request("https://example.org/api/chats", {
+      headers: {
+        authorization:
+          "Bearer test." +
+          Buffer.from(JSON.stringify(body)).toString("base64url") +
+          ".mock",
+      },
+    });
+  };
+  const keys = [];
+  let verified = { localId: "same123", validSince: now - 4 };
+  const { verifiedReader } = load(
+    "lib/quranexa/reader-identity.ts",
+    env,
+    async (endpoint) => {
+      keys.push(new URL(endpoint).searchParams.get("key"));
+      return Response.json({ users: [verified] });
+    },
+  );
+  const original = await verifiedReader(request(env.FIREBASE_AUTH_PROJECT_ID));
+  const next = await verifiedReader(request("quran-exa-auronix"));
+  assert.equal(original.chatPath, "users/same123/chats");
+  assert.equal(next.chatPath, "exaReaders/same123/chats");
+  assert.notEqual(original.readerId, next.readerId);
+  for (const bad of [
+    request("unrelated"),
+    request("quran-exa-auronix", { sub: "../../root" }),
+    request("quran-exa-auronix", { exp: 0 }),
+    request("quran-exa-auronix", { iss: "other" }),
+  ])
+    await assert.rejects(verifiedReader(bad));
+  assert.deepEqual(keys, ["first", "second"]);
+  for (const bad of [
+    { localId: "other" },
+    { localId: "same123", disabled: true },
+    { localId: "same123", validSince: now + 9 },
+  ]) {
+    verified = bad;
+    await assert.rejects(verifiedReader(request("quran-exa-auronix")));
+  }
+});

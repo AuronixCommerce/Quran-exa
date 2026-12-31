@@ -42,7 +42,7 @@ import { Choice } from "./controls";
 import { useQ } from "./context";
 import { SourceCard } from "./passages";
 import { Typewriter } from "./typewriter";
-import { auth } from "@/lib/quranexa/firebase";
+
 import { languageOptions } from "@/lib/quranexa/i18n";
 import { sourceLabel } from "@/lib/quranexa/labels";
 import { Source } from "@/lib/quranexa/types";
@@ -69,7 +69,8 @@ export function Chat({
   initialQuestion?: string;
   context?: Source | null;
 }) {
-  const { locale, d, prefs, setPrefs, items, save, signedIn, ready } = useQ();
+  const { locale, d, prefs, setPrefs, items, save, signedIn, ready, user } =
+    useQ();
   const [remaining, setRemaining] = useState<number | null>(null);
   const [online, setOnline] = useState(false);
   const [animated, setAnimated] = useState(false);
@@ -133,7 +134,14 @@ export function Chat({
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
   useEffect(() => {
-    if (restored.current || initialQuestion || context || turns.length) return;
+    if (
+      !ready ||
+      restored.current ||
+      initialQuestion ||
+      context ||
+      turns.length
+    )
+      return;
     const recent = chats[0];
     if (recent) {
       setTurns(recent.value.turns || []);
@@ -141,7 +149,7 @@ export function Chat({
       setAttached(recent.value.context || null);
     }
     restored.current = true;
-  }, [chats, initialQuestion, context, turns.length]);
+  }, [ready, chats, initialQuestion, context, turns.length]);
 
   useEffect(() => {
     // Reveal the newest question below both sticky bars. Never chase the
@@ -235,7 +243,7 @@ export function Chat({
     abort.current = controller;
 
     try {
-      const token = auth.currentUser ? await auth.currentUser.getIdToken() : "";
+      const token = user ? await user.getIdToken() : "";
       const response = await fetch("/api/ai", {
         method: "POST",
         headers: {
@@ -350,7 +358,7 @@ export function Chat({
 
   async function feedback(answer: Answer, type: "helpful" | "report") {
     try {
-      const token = auth.currentUser ? await auth.currentUser.getIdToken() : "";
+      const token = user ? await user.getIdToken() : "";
       const response = await fetch("/api/feedback", {
         method: "POST",
         headers: {

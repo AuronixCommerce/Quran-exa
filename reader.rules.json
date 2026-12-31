@@ -1,0 +1,24 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "state": {
+          "$key": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['id', 'kind', 'value', 'updatedAt']) && newData.child('id').isString() && newData.child('id').val().length <= 200 && newData.child('updatedAt').isNumber() && (newData.child('kind').val() === 'preferences' || newData.child('kind').val() === 'history')"
+          }
+        },
+        "profile": {
+          ".write": "auth != null && auth.uid === $uid",
+          "photoDataUrl": {".validate": "newData.isString() && newData.val().length <= 1100000 && newData.val().beginsWith('data:image/jpeg;base64,')"},
+          "name": {".validate": "newData.isString() && newData.val().length <= 256"},
+          "updatedAt": {".validate": "newData.isNumber()"},
+          "$other": {".validate": false}
+        }
+      }
+    }
+  }
+}

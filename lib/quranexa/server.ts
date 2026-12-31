@@ -1,3 +1,4 @@
+import { verifiedReader } from "@/lib/quranexa/reader-identity";
 export function database(): any {
   throw new Error(
     "Quran -EXA persistent legacy database is not configured on this deployment.",
@@ -5,33 +6,12 @@ export function database(): any {
 }
 
 export async function identity(req?: Request) {
-  if (req) {
-    const token = req.headers
-      .get("authorization")
-      ?.replace(/^Bearer\s+/i, "")
-      .trim();
-    const key = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
-    if (token && key) {
-      try {
-        const response = await fetch(
-          `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(key)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ idToken: token }),
-            cache: "no-store",
-          },
-        );
-        if (response.ok) {
-          const data = await response.json();
-          const user = data.users?.[0];
-          if (user?.localId) return String(user.localId);
-        }
-      } catch {}
-    }
+  if (!req?.headers.has("authorization")) return null;
+  try {
+    return (await verifiedReader(req)).readerId;
+  } catch {
+    return null;
   }
-  // Only Firebase-verified identities are trusted on this deployment.
-  return null;
 }
 export function sameOrigin(req: Request) {
   const origin = req.headers.get("origin");

@@ -72,40 +72,7 @@ export function auditApp() {
   );
 }
 
-export async function verifyFirebaseRequest(req: Request) {
-  const header = req.headers.get("authorization") || "";
-  if (!header.startsWith("Bearer ")) throw new Error("UNAUTHORIZED");
-  const token = header.slice(7).trim();
-  if (!token) throw new Error("UNAUTHORIZED");
-  // Google verifies the ID token before any claims are used. Check the
-  // account's valid-since timestamp as well to enforce session revocation.
-  const res = await fetch(
-    "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" +
-      encodeURIComponent(required("NEXT_PUBLIC_FIREBASE_API_KEY")),
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ idToken: token }),
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(8500),
-    },
-  );
-  if (!res.ok) throw Error("UNAUTHORIZED");
-  const u = (await res.json()).users?.[0];
-  if (!u?.localId || u.disabled) throw Error("UNAUTHORIZED");
-  const payload = JSON.parse(
-    Buffer.from(token.split(".")[1], "base64url").toString("utf8"),
-  );
-  if (
-    payload.sub !== u.localId ||
-    payload.aud !== required("FIREBASE_AUTH_PROJECT_ID") ||
-    !Number.isInteger(payload.auth_time) ||
-    payload.auth_time < Number(u.validSince || 0)
-  )
-    throw Error("UNAUTHORIZED");
-  return { uid: String(u.localId) };
-}
+export { verifiedReader as verifyFirebaseRequest } from "./reader-identity";
 
 export function chatAdminDatabase() {
   return getDatabase(chatApp());
