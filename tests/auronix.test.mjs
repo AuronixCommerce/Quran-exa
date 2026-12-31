@@ -112,3 +112,59 @@ test("online lookup uses only a Quran topic and keeps free text local", async (t
   );
   assert.deepEqual(result.ids, ["quran:2:45"]);
 });
+
+import { groundedReply } from "../lib/quranexa/auronix.ts";
+test("one bounded retry, no retry on an evidence refusal, quota or cancellation", async (t) => {
+  const key = process.env.AIO_API_KEY;
+  delete process.env.AIO_API_KEY;
+  t.after(() => {
+    if (key !== undefined) process.env.AIO_API_KEY = key;
+  });
+  const good = {
+    claims: [{ text: "Ease", sourceIds: ["quran:94:1"] }],
+    suggestions: [],
+  };
+  let replies = [];
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    const next = replies.shift();
+    if (typeof next === "number") return new Response("", { status: next });
+    const token = typeof next === "string" ? next : JSON.stringify(next);
+    return new Response(
+      stream(
+        "data: " + JSON.stringify({ type: "token", token }) + "\n\n" + done,
+      ),
+      {
+        headers: { "content-type": "text/event-stream" },
+      },
+    );
+  });
+  const run = (signal = new AbortController().signal) =>
+    groundedReply(
+      sources,
+      "en",
+      "Explain ease",
+      "Cite the evidence",
+      signal,
+      validateAnswer,
+    );
+  for (const fault of [
+    503,
+    "malformed",
+    { claims: [{ text: "Ease", sourceIds: ["unknown"] }], suggestions: [] },
+  ]) {
+    calls = 0;
+    replies = [fault, good];
+    assert.deepEqual((await run()).answer, good);
+    assert.equal(calls, 2);
+  }
+  calls = 0;
+  replies = [{ claims: [], suggestions: [] }, 429, 401, 503, 503, good];
+  assert.equal((await run()).insufficient, true);
+  assert.equal(await run(), null);
+  assert.equal(await run(), null);
+  assert.equal(await run(), null);
+  assert.equal(await run(AbortSignal.abort()), null);
+  assert.equal(calls, 5);
+});

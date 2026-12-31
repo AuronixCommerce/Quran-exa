@@ -1,6 +1,6 @@
 import { lookup } from "@/lib/quranexa/lookup";
 import { verseSource } from "@/lib/quranexa/sources";
-import { complete, ground } from "@/lib/quranexa/auronix";
+import { groundedReply } from "@/lib/quranexa/auronix";
 export const maxDuration = 60;
 import { sourcePreview } from "@/lib/quranexa/source-preview";
 import { guest, reserveGuest } from "@/lib/quranexa/guest";
@@ -77,6 +77,7 @@ function copy(
 
 export async function POST(req: Request) {
   try {
+    const deadline = AbortSignal.timeout(51000);
     if (!sameOrigin(req)) return fail(403);
     const raw = await req.text();
     if (raw.length > 6000) return fail(413);
@@ -155,32 +156,21 @@ export async function POST(req: Request) {
       `Mode: ${mode}.`,
     ].join("\n");
 
-    const { instruction, included } = ground(
+    const reply = await groundedReply(
       sources,
       language,
       question,
       system,
+      AbortSignal.any([req.signal, deadline]),
+      validateAnswer,
     );
-    if (!included.length)
+    if (req.signal.aborted) return new Response(null, { status: 499 });
+    if (reply?.insufficient)
       return Response.json(
         { error: copy(language, "evidence"), sources: [] },
         { status: 422 },
       );
-    let answer: ReturnType<typeof validateAnswer> = null;
-    try {
-      const reply = await complete({
-        instruction,
-        question,
-        signal: req.signal,
-      });
-      const value = JSON.parse(
-        reply.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""),
-      );
-      answer = validateAnswer(value, included);
-    } catch {
-      if (req.signal.aborted) return new Response(null, { status: 499 });
-    }
-
+    const answer = reply?.answer;
     if (!answer)
       return Response.json(
         {

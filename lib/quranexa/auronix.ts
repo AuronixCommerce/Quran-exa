@@ -1,6 +1,7 @@
 import type { Locale, Source } from "./types";
 
 const root = "https://www.auronixcommerce.com/api/aio";
+class TemporaryFailure extends Error {}
 type RequestSpec = {
   instruction: string;
   question: string;
@@ -78,6 +79,11 @@ export async function complete({
       ]),
     },
   );
+  if (
+    [502, 503, 504].includes(response.status) &&
+    !response.headers.has("retry-after")
+  )
+    throw new TemporaryFailure("AIO upstream unavailable");
   if (!response.ok || !response.body) throw Error("AIO unavailable");
   if (key) {
     const json = await response.json();
@@ -124,11 +130,62 @@ export async function readEvents(stream: ReadableStream<Uint8Array>) {
         if (event.type === "message_complete" && body.trim())
           return body.trim();
       }
-      if (chunk.done) throw Error("Incomplete AIO response");
+      if (chunk.done) throw new TemporaryFailure("Incomplete AIO response");
     }
   } finally {
     await reader.cancel().catch(() => {});
   }
+}
+
+// Only a validated answer reaches the quota reservation or the reader.
+export async function groundedReply<T>(
+  sources: Source[],
+  language: Locale,
+  question: string,
+  system: string,
+  signal: AbortSignal,
+  validate: (value: unknown, included: Source[]) => T | null,
+): Promise<
+  | { insufficient: true; answer?: never }
+  | { answer: T; insufficient?: false }
+  | null
+> {
+  for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+    const { instruction, included } = ground(
+      attempt ? sources.slice(0, 4) : sources,
+      language,
+      question,
+      attempt
+        ? system +
+            "\nKeep it short. Give one supported paraphrase with exact sourceIds, no verse numbers in the text and an empty suggestions array. If unsupported, return empty claims."
+        : system,
+    );
+    if (!included.length) return { insufficient: true } as const;
+    const timeout = AbortSignal.timeout(attempt ? 17000 : 29000);
+    try {
+      const reply = await complete({
+        instruction,
+        question,
+        signal: AbortSignal.any([signal, timeout]),
+      });
+      if (signal.aborted) break;
+      const value = JSON.parse(
+        reply.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""),
+      );
+      if (Array.isArray(value?.claims) && value.claims.length === 0)
+        return { insufficient: true } as const;
+      const answer = validate(value, included);
+      if (answer) return { answer } as const;
+    } catch (error) {
+      if (!(
+        error instanceof SyntaxError ||
+        error instanceof TemporaryFailure ||
+        timeout.aborted
+      ))
+        break;
+    }
+  }
+  return null;
 }
 
 export function ground(
