@@ -94,24 +94,95 @@ export async function decide(
 function log() {
   return getFirestore(auditApp()).collection("exaAudit_" + stage);
 }
+type EventRecord = { actor: string; action: string; item: string; at: number };
 export async function audit(actor: string, action: string, item: string) {
-  try {
-    await log().add({ actor, action, item, at: FieldValue.serverTimestamp() });
-    return true;
-  } catch {
-    return false;
-  }
+  const event = { actor, action, item, at: Date.now() };
+  const doc = chatAdminDatabase()
+    .ref(root + "/events")
+    .push();
+  const id = doc.key!;
+  const primary = doc.set(seal(root + "/events/" + id, event)).then(
+    () => true,
+    () => false,
+  );
+  const mirror = process.env.FIREBASE_AUDIT_CLIENT_EMAIL
+    ? Promise.resolve()
+        .then(() =>
+          log()
+            .doc(id)
+            .set({ ...event, at: FieldValue.serverTimestamp() }),
+        )
+        .then(
+          () => true,
+          () => false,
+        )
+    : Promise.resolve(false);
+  const [saved, copied] = await Promise.all([primary, mirror]);
+  return saved || copied;
+}
+async function directory<T>(collection: "events" | "readers", cursor?: string) {
+  const path = root + "/" + collection;
+  const query = chatAdminDatabase().ref(path).orderByKey();
+  const snap = await (cursor ? query.endBefore(cursor) : query)
+    .limitToLast(31)
+    .get();
+  const rows: (T & { id: string })[] = [];
+  snap.forEach((child) => {
+    const id = child.key!;
+    rows.push({ ...open<T>(path + "/" + id, child.val()), id });
+  });
+  rows.reverse();
+  return {
+    items: rows.slice(0, 30),
+    cursor: rows.length > 30 ? rows[29].id : null,
+  };
 }
 export async function events() {
-  const snap = await log().orderBy("at", "desc").limit(30).get();
-  return snap.docs.map((doc) => {
+  const live = await directory<EventRecord>("events").catch(() => null);
+  const snapshot = !process.env.FIREBASE_AUDIT_CLIENT_EMAIL
+    ? null
+    : await Promise.resolve()
+        .then(() => log().orderBy("at", "desc").limit(30).get())
+        .catch(() => null);
+  if (!live && !snapshot) throw Error("No activity store available");
+  const map = new Map<string, EventRecord & { id: string }>();
+  for (const doc of snapshot?.docs || []) {
     const d = doc.data();
-    return {
+    map.set(doc.id, {
       id: doc.id,
-      action: d.action,
-      item: d.item,
       actor: d.actor,
-      at: d.at?.toMillis(),
-    };
-  });
+      item: d.item,
+      action: d.action,
+      at: d.at?.toMillis() || 0,
+    });
+  }
+  for (const event of live?.items || []) map.set(event.id, event);
+  return {
+    items: Array.from(map.values())
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 30),
+    mirror: !!snapshot,
+  };
+}
+type Reader = {
+  id: string;
+  name: string;
+  email: string;
+  verified: boolean;
+  created: number | null;
+  last: number | null;
+};
+export async function rememberReader(reader: Reader) {
+  const path = root + "/readers/" + reader.id;
+  const doc = chatAdminDatabase().ref(path);
+  const previous = (await doc.get()).val();
+  if (
+    previous &&
+    JSON.stringify(open<Reader>(path, previous)) === JSON.stringify(reader)
+  )
+    return;
+  await doc.set(seal(path, reader));
+}
+export function readerDirectory(cursor?: string) {
+  return directory<Reader>("readers", cursor);
 }

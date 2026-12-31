@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import ts from "typescript";
 
-function load(path, env, fetch) {
+function load(path, env, fetch, extra = {}) {
   const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
   const result = ts.transpileModule(source, {
     compilerOptions: {
@@ -19,6 +19,7 @@ function load(path, env, fetch) {
       initializeApp: ({ projectId }) => ({ projectId }),
     },
     "firebase-admin/database": {},
+    ...extra,
   };
   const exports = {};
   new Function("require", "exports", "process", "fetch", result.outputText)(
@@ -139,4 +140,53 @@ test("Same UID in different projects cannot select the same chats", async () => 
     verified = bad;
     await assert.rejects(verifiedReader(request("quran-exa-auronix")));
   }
+});
+
+test("Staff history and reader directory stay separate when the optional mirror is absent", async () => {
+  const rows = new Map();
+  const mockDb = {
+    ref: (path) => ({
+      push: () => ({
+        key: "abc",
+        set: async (value) => rows.set(path + "/abc", value),
+      }),
+      set: async (value) => rows.set(path, value),
+      get: async () => ({ val: () => rows.get(path) }),
+      orderByKey: () => ({
+        limitToLast: () => ({
+          get: async () => ({
+            forEach: (cb) => {
+              for (const [k, v] of rows)
+                if (k.startsWith(path + "/"))
+                  cb({ key: k.split("/").at(-1), val: () => v });
+            },
+          }),
+        }),
+      }),
+    }),
+  };
+  const api = load(
+    "lib/quranexa/review.ts",
+    { VERCEL_ENV: "production" },
+    undefined,
+    {
+      "./firebase-admin": { chatAdminDatabase: () => mockDb },
+      "firebase-admin/firestore": {},
+      "./admin": {
+        seal: (scope, row) => ({ scope, row }),
+        open: (scope, value) => {
+          assert.equal(value.scope, scope);
+          return value.row;
+        },
+      },
+    },
+  );
+  await api.rememberReader({ id: "reader-1", name: "Test" });
+  assert.equal(await api.audit("staff", "reviewed", "report"), true);
+  assert.equal((await api.readerDirectory()).items[0].id, "reader-1");
+  const log = await api.events();
+  assert.equal(log.mirror, false);
+  assert.equal(log.items.length, 1);
+  assert.equal(log.items[0].action, "reviewed");
+  assert.equal(log.items[0].actor, "staff");
 });

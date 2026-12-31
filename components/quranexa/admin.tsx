@@ -18,7 +18,8 @@ const tabs = [
   ["overview", "Overview", LayoutGrid],
   ["feedback", "AI feedback", MessagesSquare],
   ["corrections", "Source review", BookOpenCheck],
-  ["users", "Reader accounts", UsersRound],
+  ["readers", "Reader accounts", UsersRound],
+  ["users", "Earlier accounts", History],
   ["library", "Library", Library],
   ["activity", "Activity", History],
 ] as const;
@@ -189,7 +190,7 @@ export function Admin() {
       toast.success("Saved");
       if (!(await r.json()).audited)
         toast.warning(
-          "Saved to Realtime Database. The Firestore audit copy was unavailable.",
+          "The change was saved, but the activity log was unavailable.",
         );
       await load(section);
     } catch {
@@ -321,15 +322,42 @@ export function Admin() {
                 </small>
                 <h2>Connections</h2>
                 {[
-                  ["Firebase Authentication", model.auth],
+                  ["Earlier reader directory", model.auth],
                   ["Realtime Database", model.rtdb],
-                  ["Cloud Firestore", model.firestore],
+                  ["Optional Firestore audit copy", model.firestore],
                 ].map(([name, ok]) => (
                   <div key={String(name)} className="staff-line">
                     <span>{name}</span>
                     <b>{ok ? "Connected" : "Unavailable"}</b>
                   </div>
                 ))}
+                <details>
+                  <summary>Google sign-in and branding</summary>
+                  <p>
+                    Use Quran -EXA as the app name. Google reviews branding
+                    before displaying the name and logo. The account chooser is
+                    managed by Google.
+                  </p>
+                  <div className="staff-links">
+                    <a href="/brand/google-logo.png" download="Quran-EXA.png">
+                      Download logo
+                    </a>
+                    <a
+                      href="https://console.cloud.google.com/auth/branding?project=quran-exa-auronix"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Google branding
+                    </a>
+                    <a
+                      href="https://console.firebase.google.com/project/quran-exa-auronix/authentication/providers"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Firebase sign-in
+                    </a>
+                  </div>
+                </details>
                 <h2>Recent activity</h2>
               </>
             )}
@@ -384,6 +412,23 @@ export function Admin() {
                 </form>
               </details>
             )}
+            {section === "readers" && (
+              <>
+                <p>
+                  Readers who have synced with Quran -EXA. Details reflect the
+                  last successful sync.
+                </p>
+                <div className="staff-links">
+                  <a
+                    href="https://console.firebase.google.com/project/quran-exa-auronix/authentication/users"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Manage accounts in Firebase
+                  </a>
+                </div>
+              </>
+            )}
             {section !== "library" && section !== "overview" && (
               <input
                 aria-label="Filter loaded records"
@@ -397,7 +442,7 @@ export function Admin() {
             )}
             {rows.map((r) => (
               <article key={r.id}>
-                {section === "users" ? (
+                {section === "users" || section === "readers" ? (
                   <>
                     <strong>{r.name || r.email || r.id}</strong>
                     <p>

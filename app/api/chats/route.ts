@@ -1,3 +1,4 @@
+import { rememberReader } from "@/lib/quranexa/review";
 import { NextResponse } from "next/server";
 import {
   chatAdminDatabase,
@@ -50,7 +51,12 @@ function normalize(input: any): SavedChat | null {
 export async function GET(req: Request) {
   try {
     const decoded = await verifyFirebaseRequest(req);
-    const snap = await chatAdminDatabase().ref(decoded.chatPath).get();
+    const [snap] = await Promise.all([
+      chatAdminDatabase().ref(decoded.chatPath).get(),
+      decoded.dedicated
+        ? rememberReader(decoded.summary).catch(() => undefined)
+        : undefined,
+    ]);
     const value = snap.val() || {};
     const items = (Object.values(value) as SavedChat[])
       .filter(Boolean)
@@ -83,7 +89,13 @@ export async function POST(req: Request) {
         if (!body.mergeOnly || !existing[key]) patch[key] = item;
       }
       if (Object.keys(patch).length) await root.update(patch);
-      return NextResponse.json({ ok: true, merged: Object.keys(patch).length });
+      return NextResponse.json({
+        ok: true,
+        merged: Object.keys(patch).length,
+        accepted: normalized
+          .filter((row) => !!patch[safe(row.id)])
+          .map((row) => row.id),
+      });
     }
 
     const item = normalize(body.item);

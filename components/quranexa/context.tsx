@@ -291,7 +291,9 @@ export function Provider({
               body: JSON.stringify({ items: guests, mergeOnly: true }),
             });
             if (merged.ok && running) {
-              const imported = new Set(guests.map((g) => g.id));
+              const imported = new Set<string>(
+                (await merged.json()).accepted || [],
+              );
               const keep = localItems().filter((g) => !imported.has(g.id));
               writeLocal(keep);
               setGuestItems(keep);

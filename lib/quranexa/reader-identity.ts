@@ -59,6 +59,15 @@ export async function verifiedReader(req: Request) {
   return {
     uid: String(u.localId),
     dedicated,
+    summary: {
+      id: String(u.localId),
+      email: typeof u.email === "string" ? u.email.slice(0, 256) : "",
+      name:
+        typeof u.displayName === "string" ? u.displayName.slice(0, 150) : "",
+      verified: u.emailVerified === true,
+      created: Number(u.createdAt) || null,
+      last: Number(u.lastLoginAt) || null,
+    },
     readerId: dedicated ? "exa:" + u.localId : String(u.localId),
     chatPath: (dedicated ? "exaReaders/" : "users/") + u.localId + "/chats",
   };

@@ -12,7 +12,7 @@ Set COMMERCE_WEB_KEY to the approved Auronix Commerce web API key and EXA_SESSIO
 
 ## Firebase
 
-Earlier profile and preference reads and writes use the signed-in UID on quranexaauthpfp. Signed-in chats and encrypted review queues use the server account for quranexachats. By default the audit service uses the original auth project. If disabled the panel shows it as unavailable and warns on missing audit copies. Configure the corresponding environment variables in .env.example. The developer key AIO_API_KEY is optional.
+Earlier profile and preference reads and writes use the signed-in UID on quranexaauthpfp. Signed-in chats and encrypted review queues use the server account for quranexachats. The encrypted Realtime Database keeps the activity history and a separate directory of accounts seen during sync. The optional Firestore audit copy is enabled only with dedicated credentials. An unconfigured audit copy does not disable activity history. The current reader list is a sync snapshot. Firebase Authentication remains authoritative for account management and deletion. Remove its encrypted exaReview/production/readers/<uid> entry when deleting an account. Configure the corresponding environment variables in .env.example. The developer key AIO_API_KEY is optional.
 
 ### Dedicated project
 

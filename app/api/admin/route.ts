@@ -4,6 +4,7 @@ import { listReaders } from "@/lib/quranexa/firebase-admin";
 
 import { sameOrigin } from "@/lib/quranexa/server";
 import {
+  readerDirectory,
   records,
   addRecord,
   decide,
@@ -31,7 +32,12 @@ export async function GET(req: Request) {
       if (cursor && !key.safeParse(cursor).success) return reply({}, 400);
       return reply({ actor, ...(await records(section, cursor)) });
     }
-    if (section === "activity") return reply({ actor, items: await events() });
+    if (section === "activity")
+      return reply({ actor, items: (await events()).items });
+    if (section === "readers") {
+      if (cursor && !/^[-\w]{1,128}$/.test(cursor)) return reply({}, 400);
+      return reply({ actor, ...(await readerDirectory(cursor)) });
+    }
     if (section === "users") {
       if (cursor && cursor.length > 2048) return reply({}, 400);
       const result = await listReaders(30, cursor);
@@ -68,7 +74,7 @@ export async function GET(req: Request) {
     return reply({
       actor,
       auth: !!readers,
-      firestore: !!logs,
+      firestore: !!logs?.mirror,
       rtdb: !!reports && !!changes,
       reports:
         reports?.items.filter(
@@ -76,7 +82,7 @@ export async function GET(req: Request) {
         ).length ?? null,
       pending:
         changes?.items.filter((x) => x.status === "pending").length ?? null,
-      items: logs?.slice(0, 6) ?? [],
+      items: logs?.items.slice(0, 6) ?? [],
     });
   } catch {
     return down();

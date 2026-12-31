@@ -443,7 +443,7 @@ export function Privacy() {
       </p>
       <p>
         {locale === "ur"
-          ? "اختیاری ویب تلاش صرف ایک طے شدہ موضوع القرآ ن کلاؤڈ کو بھیجتی ہے۔ آپ کا پورا سوال نہیں بھیجا جاتا۔"
+          ? "اختیاری ویب تلاش صرف ایک طے شدہ موضوع القرآن کلاؤڈ کو بھیجتی ہے۔ آپ کا پورا سوال نہیں بھیجا جاتا۔"
           : locale === "ar"
             ? "يرسل البحث الاختياري كلمة موضوع محددة إلى Al Quran Cloud دون نص سؤالك."
             : "Optional Quran web search sends one predefined topic to Al Quran Cloud. Your full question stays out of that lookup. Only verse references matched in the local library are used."}
@@ -459,10 +459,10 @@ export function Privacy() {
       <h2>{d.chats}</h2>
       <p>
         {locale === "ur"
-          ? "داخل شدہ صارف کی گفتگو مخصوص Quran -EXA گفتگو ڈیٹابیس میں محفوظ ہوتی ہے۔ محفوظ آیات، مطالعے کی تاریخ، تصویر اور ترجیحات صارف کے الگ ڈیٹابیس میں رہتی ہیں۔ گوگل ڈرائیو استعمال نہیں ہوتا۔"
+          ? "داخل شدہ صارف کی گفتگو مخصوص Quran -EXA گفتگو ڈیٹابیس میں محفوظ ہوتی ہے۔ محفوظ آیات، مطالعے کی تاریخ، تصویر اور ترجیحات صارف کے الگ ڈیٹابیس میں رہتی ہیں۔ انتظام کے لیے اکاؤنٹ کی شناخت، نام، ای میل، تصدیق اور داخلے کی تاریخیں رمز بند صورت میں رکھی جاتی ہیں۔"
           : locale === "ar"
-            ? "تُحفظ محادثات المستخدم المسجل في قاعدة محادثات Quran -EXA المخصصة، بينما تحفظ التفضيلات والمحفوظات وسجل القراءة وبيانات الملف في قاعدة بيانات المستخدم. لا نستخدم Google Drive."
-            : "Signed-in conversations are stored in the dedicated Quran -EXA chat database. Bookmarks, reading history, profile data and preferences are stored separately in the user database. Google Drive is not used."}
+            ? "تُحفظ محادثات المستخدم المسجل في قاعدة محادثات Quran -EXA المخصصة، بينما تحفظ التفضيلات والمحفوظات وسجل القراءة وبيانات الملف في قاعدة بيانات المستخدم. يُحفظ معرّف الحساب والاسم والبريد وحالة التحقّق وتواريخ الدخول في سجل إداري مشفّر عند المزامنة."
+            : "Signed-in conversations are stored in the dedicated Quran -EXA chat database. Bookmarks, reading history, profile data and preferences are stored separately in the user database. When your account syncs, we keep an encrypted directory entry with your account ID, name, email, verification status and sign-in dates for administration."}
       </p>
     </section>
   );
