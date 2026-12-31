@@ -16,12 +16,15 @@ export function Typewriter({
       return;
     }
     let id = 0;
-    const start = performance.now() + Math.min(1800, delay),
-      duration = Math.min(2100, Math.max(380, text.length * 10));
+    const start = performance.now() + Math.min(280, delay),
+      duration = Math.min(590, Math.max(140, text.length * 3));
     function reveal(t: number) {
       const distance = Math.min(1, Math.max(0, (t - start) / duration));
       let end = Math.floor(distance * text.length);
       if (end > 0 && /[\uD800-\uDBFF]/.test(text[end - 1])) end++;
+      if (/[\u0600-\u06ff]/.test(text)) {
+        while (end < text.length && end > 0 && !/\s/.test(text[end])) end++;
+      }
       setCount(end);
       if (distance < 1) id = requestAnimationFrame(reveal);
     }

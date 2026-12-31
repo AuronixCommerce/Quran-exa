@@ -11,7 +11,11 @@ import {
   Menu,
   Bookmark,
   History,
-  Sparkles,
+  Settings,
+  Compass,
+  BookText,
+  Library,
+  HandHeart,
   LockKeyhole,
   House,
 } from "lucide-react";
@@ -30,6 +34,19 @@ import { SelectionAsk } from "./selection-ask";
 export function Shell({ children }: { children: React.ReactNode }) {
   const { locale, d, signedIn, profilePhoto, prefs, setPrefs, save } = useQ();
   const path = usePathname();
+  const chatting = /\/ask\/?$/.test(path);
+  const icons = [
+    House,
+    BookOpen,
+    Library,
+    HandHeart,
+    BookText,
+    Compass,
+    Search,
+    Bookmark,
+    History,
+    Settings,
+  ];
   const nav = [
     ["quran", d.quran],
     ["hadith", d.hadith],
@@ -86,11 +103,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link
             href={"/" + locale}
             className="brand"
-            aria-label="Quran -EXA home"
+            aria-label={d.brand + " · " + d.home}
           >
             <span className="seal" />
             <bdi>
-              Quran <span>-EXA</span>
+              {locale === "ur" ? (
+                <>
+                  قرآن <span>ایکسا</span>
+                </>
+              ) : (
+                <>
+                  Quran <span>-EXA</span>
+                </>
+              )}
             </bdi>
           </Link>
 
@@ -102,7 +127,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 aria-current={isActive(p) ? "page" : undefined}
                 className={isActive(p) ? "active" : ""}
               >
-                {p === "ask" && <Sparkles size={14} />}
+                {p === "ask" && <span className="exa-ai nav-ai" aria-hidden />}
                 <span>{t}</span>
               </Link>
             ))}
@@ -127,7 +152,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link
               href={`/${locale}/bookmarks`}
               aria-label={
-                !signedIn ? `${d.bookmarks} — sign in required` : d.bookmarks
+                !signedIn ? `${d.bookmarks} — ${d.signIn}` : d.bookmarks
               }
               className="icon-button desktop-protected-action"
             >
@@ -135,9 +160,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </Link>
             <Link
               href={`/${locale}/history`}
-              aria-label={
-                !signedIn ? `${d.history} — sign in required` : d.history
-              }
+              aria-label={!signedIn ? `${d.history} — ${d.signIn}` : d.history}
               className="icon-button desktop-protected-action"
             >
               {protectedIcon("history")}
@@ -182,8 +205,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <SheetContent
                 side={locale === "en" ? "right" : "left"}
                 className="mobile-sheet"
+                dir={locale === "en" ? "ltr" : "rtl"}
               >
-                <SheetTitle>Quran -EXA</SheetTitle>
+                <SheetTitle className="menu-title">
+                  <span className="seal" />
+                  {d.brand}
+                </SheetTitle>
                 <div className="sheet-lang">
                   <Globe2 size={17} />
                   <Choice
@@ -198,17 +225,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   />
                 </div>
                 <nav>
-                  {mobile.map(([p, t]) => (
-                    <SheetClose asChild key={p}>
-                      <Link href={`/${locale}/${p}`}>
-                        {!signedIn &&
-                          (p === "bookmarks" || p === "history") && (
-                            <LockKeyhole size={14} />
+                  {mobile.map(([p, t], i) => {
+                    const Icon = icons[i];
+                    return (
+                      <SheetClose asChild key={p}>
+                        <Link
+                          href={`/${locale}/${p}`}
+                          aria-current={isActive(p) ? "page" : undefined}
+                          style={{ animationDelay: i * 28 + "ms" }}
+                        >
+                          {p === "ask" ? (
+                            <span aria-hidden className="exa-ai nav-ai" />
+                          ) : (
+                            <Icon size={18} aria-hidden />
                           )}
-                        <span>{t}</span>
-                      </Link>
-                    </SheetClose>
-                  ))}
+                          {!signedIn &&
+                            (p === "bookmarks" || p === "history") && (
+                              <LockKeyhole size={14} />
+                            )}
+                          <span>{t}</span>
+                        </Link>
+                      </SheetClose>
+                    );
+                  })}
                 </nav>
               </SheetContent>
             </Sheet>
@@ -216,7 +255,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main id="main-content" className="main-container" tabIndex={-1}>
+      <main
+        id="main-content"
+        className={chatting ? "main-container chat-main" : "main-container"}
+        tabIndex={-1}
+      >
         {children}
       </main>
 
@@ -236,7 +279,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           href={`/${locale}/ask`}
           className={isActive("ask") ? "active" : ""}
         >
-          <Sparkles />
+          <span className="exa-ai nav-ai" aria-hidden />
           <span>{d.ask}</span>
         </Link>
         <Link
@@ -259,31 +302,50 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </Link>
       </nav>
 
-      <SelectionAsk locale={locale} />
+      {!chatting && (
+        <>
+          <SelectionAsk locale={locale} />
 
-      <footer>
-        <div className="footer-top">
-          <Link href={"/" + locale} className="brand">
-            <span className="seal" />
-            <bdi>
-              Quran <span>-EXA</span>
-            </bdi>
-          </Link>
-          <span>{d.tagline}</span>
-          <nav>
-            <Link href={`/${locale}/admin`}>{locale==="ur"?"انتظامیہ":locale==="ar"?"الإدارة":"Admin"}</Link>
-            <Link href={`/${locale}/settings`}>{d.settings}</Link>
-            <Link href={`/${locale}/kalmas`}>{d.kalmas}</Link>
-            <Link href={`/${locale}/sources`}>{d.sourcePolicy}</Link>
-            <Link href={`/${locale}/privacy`}>{d.privacy}</Link>
-            <Link href={`/${locale}/terms`}>{locale==="ur"?"استعمال کی شرائط":locale==="ar"?"شروط الخدمة":"Terms of Service"}</Link>
-          </nav>
-        </div>
-        <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} Quran -EXA</span>
-          <span>{d.sourcePrivacy}</span>
-        </div>
-      </footer>
+          <footer>
+            <div className="footer-top">
+              <Link href={"/" + locale} className="brand">
+                <span className="seal" />
+                <bdi>
+                  {locale === "ur" ? (
+                    <>
+                      قرآن <span>ایکسا</span>
+                    </>
+                  ) : (
+                    <>
+                      Quran <span>-EXA</span>
+                    </>
+                  )}
+                </bdi>
+              </Link>
+              <span>{d.tagline}</span>
+              <nav>
+                <Link href={`/${locale}/settings`}>{d.settings}</Link>
+                <Link href={`/${locale}/kalmas`}>{d.kalmas}</Link>
+                <Link href={`/${locale}/sources`}>{d.sourcePolicy}</Link>
+                <Link href={`/${locale}/privacy`}>{d.privacy}</Link>
+                <Link href={`/${locale}/terms`}>
+                  {locale === "ur"
+                    ? "استعمال کی شرائط"
+                    : locale === "ar"
+                      ? "شروط الخدمة"
+                      : "Terms of Service"}
+                </Link>
+              </nav>
+            </div>
+            <div className="footer-bottom">
+              <span>
+                © {new Date().getFullYear()} {d.brand}
+              </span>
+              <span>{d.sourcePrivacy}</span>
+            </div>
+          </footer>
+        </>
+      )}
     </>
   );
 }

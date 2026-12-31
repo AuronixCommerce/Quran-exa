@@ -359,7 +359,13 @@ export function Reader({
         </button>
         <button
           className="icon-button"
-          aria-label="Previous ayah"
+          aria-label={
+            locale === "ur"
+              ? "پچھلی آیت"
+              : locale === "ar"
+                ? "الآية السابقة"
+                : "Previous ayah"
+          }
           onClick={() => playAyah(Math.max(1, (activeAyah || 1) - 1), fullMode)}
         >
           <SkipBack size={17} />
@@ -373,7 +379,13 @@ export function Reader({
         </button>
         <button
           className="icon-button"
-          aria-label="Next ayah"
+          aria-label={
+            locale === "ur"
+              ? "اگلی آیت"
+              : locale === "ar"
+                ? "الآية التالية"
+                : "Next ayah"
+          }
           onClick={() =>
             playAyah(
               Math.min(surah.total_verses, (activeAyah || 0) + 1),
@@ -436,7 +448,8 @@ export function Reader({
           >
             <SheetTitle>{d.settings}</SheetTitle>
             <label>
-              {d.font}: {prefs.fontSize.toLocaleString(locale)} px
+              {d.font}: {prefs.fontSize.toLocaleString(locale)}{" "}
+              {locale === "ur" ? "پکسل" : "px"}
             </label>
             <Slider
               value={[prefs.fontSize]}
@@ -447,7 +460,8 @@ export function Reader({
             />
             <label>
               {d.translationFont}:{" "}
-              {prefs.translationSize.toLocaleString(locale)} px
+              {prefs.translationSize.toLocaleString(locale)}{" "}
+              {locale === "ur" ? "پکسل" : "px"}
             </label>
             <Slider
               value={[prefs.translationSize]}

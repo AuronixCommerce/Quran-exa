@@ -41,36 +41,36 @@ function authMessage(error: unknown, locale: string) {
     code.includes("user-not-found")
   )
     return ur
-      ? "Quran -EXA Auth: ای میل یا خفیہ لفظ درست نہیں۔"
+      ? "ای میل یا خفیہ لفظ درست نہیں۔"
       : ar
         ? "Quran -EXA Auth: البريد الإلكتروني أو كلمة المرور غير صحيحة."
         : "Quran -EXA Auth: Incorrect email or password.";
   if (code.includes("email-already-in-use"))
     return ur
-      ? "Quran -EXA Auth: یہ ای میل پہلے سے استعمال ہو رہی ہے۔"
+      ? "یہ ای میل پہلے سے استعمال ہو رہی ہے۔"
       : ar
         ? "Quran -EXA Auth: هذا البريد مستخدم بالفعل."
         : "Quran -EXA Auth: This email is already in use.";
   if (code.includes("weak-password"))
     return ur
-      ? "Quran -EXA Auth: زیادہ مضبوط خفیہ لفظ استعمال کریں۔"
+      ? "زیادہ مضبوط خفیہ لفظ استعمال کریں۔"
       : ar
         ? "Quran -EXA Auth: استخدم كلمة مرور أقوى."
         : "Quran -EXA Auth: Please use a stronger password.";
   if (code.includes("popup-closed") || code.includes("cancelled-popup"))
     return ur
-      ? "Quran -EXA Auth: داخلہ منسوخ کر دیا گیا۔"
+      ? "داخلہ منسوخ کر دیا گیا۔"
       : ar
         ? "Quran -EXA Auth: تم إلغاء تسجيل الدخول."
         : "Quran -EXA Auth: Sign-in was cancelled.";
   if (code.includes("network"))
     return ur
-      ? "Quran -EXA Auth: رابطہ قائم نہیں ہو سکا۔"
+      ? "رابطہ قائم نہیں ہو سکا۔"
       : ar
         ? "Quran -EXA Auth: تعذر الاتصال."
         : "Quran -EXA Auth: Could not connect. Check your internet connection.";
   return ur
-    ? "Quran -EXA Auth: درخواست مکمل نہیں ہو سکی۔ دوبارہ کوشش کریں۔"
+    ? "درخواست مکمل نہیں ہو سکی۔ دوبارہ کوشش کریں۔"
     : ar
       ? "Quran -EXA Auth: تعذر إكمال الطلب. حاول مرة أخرى."
       : "Quran -EXA Auth: Could not complete the request. Please try again.";
@@ -106,10 +106,10 @@ export function Login() {
       toast.success(
         mode === "signup"
           ? locale === "ur"
-            ? "Quran -EXA کھاتا بن گیا۔"
+            ? "قرآن ایکسا کھاتا بن گیا۔"
             : "Quran -EXA account created."
           : locale === "ur"
-            ? "Quran -EXA میں داخل ہو گئے۔"
+            ? "قرآن ایکسا میں داخل ہو گئے۔"
             : "Signed in to Quran -EXA.",
       );
       router.push(`/${locale}/ask`);
@@ -156,7 +156,7 @@ export function Login() {
           <span className="auth-orb">
             <ShieldCheck />
           </span>
-          <p className="eyebrow">Quran -EXA</p>
+          <p className="eyebrow">{d.brand}</p>
           <h1>{locale === "ur" ? "آپ داخل ہیں" : "You’re signed in"}</h1>
           <p>{user?.email}</p>
           <Link className="login-button" href={`/${locale}/ask`}>
@@ -171,7 +171,7 @@ export function Login() {
       <div className="auth-visual">
         <div className="auth-brand">
           <span className="seal" aria-hidden="true" />
-          <bdi>Quran -EXA</bdi>
+          <bdi>{d.brand}</bdi>
         </div>
         <p className="eyebrow">Ask. Read. Understand.</p>
         <h1>
@@ -203,7 +203,7 @@ export function Login() {
         <div className="auth-card-head">
           <span className="seal login-mark" aria-hidden="true" />
           <div>
-            <bdi className="login-word">Quran -EXA</bdi>
+            <bdi className="login-word">{d.brand}</bdi>
             <h2>
               {mode === "login"
                 ? locale === "ur"
@@ -236,7 +236,7 @@ export function Login() {
               {earlier
                 ? tr(
                     "Return to Quran -EXA",
-                    "Quran -EXA پر واپس جائیں",
+                    "قرآن ایکسا پر واپس جائیں",
                     "العودة إلى Quran -EXA",
                   )
                 : tr(
@@ -421,7 +421,10 @@ export function Login() {
             : locale === "ar"
               ? "بالمتابعة فإنك توافق على شروط الخدمة. يرجى قراءة سياسة الخصوصية."
               : "By continuing, you agree to the Terms of Service. Please review our Privacy Policy."}{" "}
-          <Link href={`/${locale}/terms`}>{tr("Terms of Service", "استعمال کی شرائط", "شروط الخدمة")}</Link>{" · "}
+          <Link href={`/${locale}/terms`}>
+            {tr("Terms of Service", "استعمال کی شرائط", "شروط الخدمة")}
+          </Link>
+          {" · "}
           <Link href={`/${locale}/privacy`}>{d.privacy}</Link>
         </p>
       </div>

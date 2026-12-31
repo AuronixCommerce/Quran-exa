@@ -56,11 +56,11 @@ function copy(
       quota: "You have used your 10 guest messages. Sign in to continue.",
     },
     ur: {
-      try: "Quran -EXA یہ درخواست مکمل نہیں کر سکا۔ دوبارہ کوشش کریں۔",
+      try: "قرآن ایکسا یہ درخواست مکمل نہیں کر سکا۔ دوبارہ کوشش کریں۔",
       evidence:
-        "Quran -EXA کو اس سوال کے لیے کافی قابلِ اعتماد حوالہ نہیں ملا۔ کسی مخصوص آیت، سورت، حدیث کے موضوع یا اسلامی تصور کے بارے میں پوچھیں۔",
+        "قرآن ایکسا کو اس سوال کے لیے کافی قابلِ اعتماد حوالہ نہیں ملا۔ کسی مخصوص آیت، سورت، حدیث کے موضوع یا اسلامی تصور کے بارے میں پوچھیں۔",
       unavailable:
-        "Quran -EXA AI اس وقت عارضی طور پر دستیاب نہیں۔ چند لمحوں بعد دوبارہ کوشش کریں۔",
+        "قرآن ایکسا اے آئی اس وقت عارضی طور پر دستیاب نہیں۔ چند لمحوں بعد دوبارہ کوشش کریں۔",
       quota:
         "آپ کے دس مہمان پیغامات مکمل ہو گئے ہیں۔ جاری رکھنے کے لیے داخل ہوں۔",
     },
@@ -139,7 +139,7 @@ export async function POST(req: Request) {
 
     const languageRule =
       language === "ur"
-        ? "Write fluent natural Urdu in Urdu script. Avoid English words unless unavoidable."
+        ? "All claim text and suggested follow-up questions must be natural Urdu in Urdu script only. Use Urdu spellings for names. Keep the JSON fields and source IDs unchanged."
         : language === "ar"
           ? "Write fluent natural Arabic."
           : "Write concise, warm, clear English.";
@@ -162,7 +162,14 @@ export async function POST(req: Request) {
       question,
       system,
       AbortSignal.any([req.signal, deadline]),
-      validateAnswer,
+      (value, included) => {
+        const parsed = validateAnswer(value, included);
+        if (!parsed || language !== "ur") return parsed;
+        const urdu = (text: string) =>
+          /[\u0600-\u06ff]/.test(text) && !/[a-z]/i.test(text);
+        if (!parsed.claims.every((c) => urdu(c.text))) return null;
+        return { ...parsed, suggestions: parsed.suggestions.filter(urdu) };
+      },
     );
     if (req.signal.aborted) return new Response(null, { status: 499 });
     if (reply?.insufficient)

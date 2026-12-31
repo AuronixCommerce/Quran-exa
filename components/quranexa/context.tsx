@@ -94,10 +94,10 @@ export function Provider({
   const d = useMemo(
     () => ({
       ...raw,
-      brand: "Quran -EXA",
+      brand: locale === "ur" ? "قرآن ایکسا" : "Quran -EXA",
       ask:
         locale === "ur"
-          ? "Quran -EXA سے پوچھیں"
+          ? "قرآن ایکسا سے پوچھیں"
           : locale === "ar"
             ? "اسأل Quran -EXA"
             : "Ask Quran -EXA",
@@ -121,7 +121,7 @@ export function Provider({
             : "Sign in to sync across devices",
       guestChatNote:
         locale === "ur"
-          ? "مہمان گفتگو اسی براؤزر میں محفوظ رہتی ہے۔ داخل ہونے پر گفتگو آپ کے Quran -EXA کھاتے سے ہم آہنگ ہو جاتی ہے۔"
+          ? "مہمان گفتگو اسی براؤزر میں محفوظ رہتی ہے۔ داخل ہونے پر گفتگو آپ کے قرآن ایکسا کھاتے سے ہم آہنگ ہو جاتی ہے۔"
           : locale === "ar"
             ? "تُحفظ محادثات الضيف على هذا المتصفح، وعند تسجيل الدخول تُزامن مع حساب Quran -EXA."
             : "Guest chats are saved on this browser. Sign in to sync conversations with your Quran -EXA account.",
@@ -133,39 +133,39 @@ export function Provider({
             : "Google sign-in is available.",
       tryAgain:
         locale === "ur"
-          ? "Quran -EXA یہ درخواست مکمل نہیں کر سکا۔ دوبارہ کوشش کریں۔"
+          ? "قرآن ایکسا یہ درخواست مکمل نہیں کر سکا۔ دوبارہ کوشش کریں۔"
           : locale === "ar"
             ? "تعذر على Quran -EXA إكمال الطلب. حاول مرة أخرى."
             : "Quran -EXA couldn’t complete this request. Please try again.",
       noEvidence:
         locale === "ur"
-          ? "Quran -EXA کو قابلِ اعتماد حوالہ کافی مقدار میں نہیں ملا۔"
+          ? "قرآن ایکسا کو قابلِ اعتماد حوالہ کافی مقدار میں نہیں ملا۔"
           : locale === "ar"
             ? "لم يجد Quran -EXA مصادر موثوقة كافية للإجابة بثقة."
             : "Quran -EXA couldn’t verify enough reliable sources to answer this confidently.",
       aiUnavailable:
         locale === "ur"
-          ? "Quran -EXA AI اس وقت دستیاب نہیں۔ قرآن اور ماخذ کا مطالعہ جاری رکھا جا سکتا ہے۔"
+          ? "قرآن ایکسا اے آئی اس وقت دستیاب نہیں۔ قرآن اور ماخذ کا مطالعہ جاری رکھا جا سکتا ہے۔"
           : locale === "ar"
             ? "Quran -EXA AI غير متاح حاليًا. يمكنك متابعة القراءة والبحث."
             : "Quran -EXA AI is temporarily unavailable. You can still read and search the source library.",
       accountNote:
         locale === "ur"
-          ? "آپ کا Quran -EXA کھاتا آپ کی ترجیحات، محفوظ آیات، مطالعے کی تاریخ اور گفتگو ہم آہنگ کرتا ہے۔"
+          ? "آپ کا قرآن ایکسا کھاتا آپ کی ترجیحات، محفوظ آیات، مطالعے کی تاریخ اور گفتگو ہم آہنگ کرتا ہے۔"
           : locale === "ar"
             ? "يزامن حساب Quran -EXA تفضيلاتك ومحفوظاتك وسجل القراءة والمحادثات."
             : "Your Quran -EXA account syncs preferences, bookmarks, reading history and chats.",
       ceoRole:
         locale === "ur"
-          ? "سربراہِ ادارہ · Quran -EXA"
+          ? "سربراہِ ادارہ · قرآن ایکسا"
           : locale === "ar"
-            ? "الرئيس التنفيذي · Quran -EXA"
+            ? "الرئيس التنفيذي · قرآن ایکسا"
             : "Chief Executive Officer · Quran -EXA",
       ceoMessage:
         locale === "ur"
-          ? "ہم چاہتے ہیں کہ Quran -EXA بامقصد مطالعے کو آسان بنائے؛ ایک پُرسکون جگہ جہاں آپ قرآن پڑھ سکیں، سوچ سمجھ کر سوال کر سکیں اور اصل مآخذ کی طرف رجوع کر سکیں۔ نئی ٹیکنالوجی کو عاجزی اور احتیاط کے ساتھ فہم کی خدمت کرنی چاہیے۔ ہمارا عزم ہے کہ اصل متن کو مرکز میں رکھیں، حوالے واضح کریں اور جس بات کی تصدیق نہ کر سکیں اسے تسلیم کریں۔"
+          ? "ہم چاہتے ہیں کہ قرآن ایکسا بامقصد مطالعے کو آسان بنائے؛ ایک پُرسکون جگہ جہاں آپ قرآن پڑھ سکیں، سوچ سمجھ کر سوال کر سکیں اور اصل مآخذ کی طرف رجوع کر سکیں۔ نئی ٹیکنالوجی کو عاجزی اور احتیاط کے ساتھ فہم کی خدمت کرنی چاہیے۔ ہمارا عزم ہے کہ اصل متن کو مرکز میں رکھیں، حوالے واضح کریں اور جس بات کی تصدیق نہ کر سکیں اسے تسلیم کریں۔"
           : locale === "ar"
-            ? "نريد أن يجعل Quran -EXA الدراسة الهادفة أكثر سهولة: مساحة هادئة لقراءة القرآن وطرح الأسئلة والرجوع إلى المصادر. يجب أن تخدم التقنية الفهم بتواضع وعناية، مع إبقاء النص الأصلي في المركز وإظهار المراجع بوضوح."
+            ? "نريد أن يجعل قرآن ایکسا الدراسة الهادفة أكثر سهولة: مساحة هادئة لقراءة القرآن وطرح الأسئلة والرجوع إلى المصادر. يجب أن تخدم التقنية الفهم بتواضع وعناية، مع إبقاء النص الأصلي في المركز وإظهار المراجع بوضوح."
             : "We want Quran -EXA to make meaningful study easier: a calm space to read the Quran, ask thoughtful questions, and return to the sources. Technology should support understanding with humility and care. Our commitment is to keep the original text at the center, make references clear, and acknowledge what we cannot verify.",
     }),
     [raw, locale],
@@ -178,7 +178,12 @@ export function Provider({
   useEffect(() => {
     setGuestItems(localItems());
     const cached = localItems().find((x) => x.kind === "preferences");
-    if (cached) setPrefs({ ...defaults, ...cached.value });
+    if (cached)
+      setPrefs({
+        ...defaults,
+        ...cached.value,
+        ...(locale === "ur" ? { aiLanguage: "ur", translation: "ur" } : {}),
+      });
   }, []);
 
   async function chatRequest(current: User, init?: RequestInit) {
@@ -225,7 +230,12 @@ export function Provider({
         const cached = localItems();
         setGuestItems(cached);
         const pref = cached.find((x) => x.kind === "preferences");
-        if (pref) setPrefs({ ...defaults, ...pref.value });
+        if (pref)
+          setPrefs({
+            ...defaults,
+            ...pref.value,
+            ...(locale === "ur" ? { aiLanguage: "ur", translation: "ur" } : {}),
+          });
         setReady(true);
         return;
       }
@@ -248,7 +258,14 @@ export function Provider({
             );
             setMainItems(rows.sort((a, b) => b.updatedAt - a.updatedAt));
             const saved = rows.find((x) => x.kind === "preferences");
-            if (saved) setPrefs({ ...defaults, ...saved.value });
+            if (saved)
+              setPrefs({
+                ...defaults,
+                ...saved.value,
+                ...(locale === "ur"
+                  ? { aiLanguage: "ur", translation: "ur" }
+                  : {}),
+              });
           },
           failSync,
         ),

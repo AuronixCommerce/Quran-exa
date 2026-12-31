@@ -2,12 +2,25 @@ import type { Metadata } from "next";
 import "./ui.css";
 import "./sakinah.css";
 import "./study.css";
+import "./compact.css";
+import { Manrope, Noto_Sans_Arabic } from "next/font/google";
+const latin = Manrope({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--latin",
+});
+const arabic = Noto_Sans_Arabic({
+  subsets: ["arabic"],
+  display: "swap",
+  variable: "--arabic-ui",
+});
 
 export const metadata: Metadata = {
   title: "Quran -EXA — Ask. Read. Understand.",
-  description: "Read the Quran in Arabic, English and Urdu. Explore source-grounded Islamic knowledge with Quran -EXA.",
+  description:
+    "Read the Quran in Arabic, English and Urdu. Explore source-grounded Islamic knowledge with Quran -EXA.",
   other: {
-    "google": "notranslate",
+    google: "notranslate",
   },
   icons: {
     icon: "/brand/rosette.svg",
@@ -17,14 +30,21 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({
-  children, params,
+  children,
+  params,
 }: Readonly<{
-  children: React.ReactNode; params: Promise<{locale?: string}>;
+  children: React.ReactNode;
+  params: Promise<{ locale?: string }>;
 }>) {
-  const {locale} = await params;
-  const lang = locale && ["en","ur","ar"].includes(locale) ? locale : "en";
+  const { locale } = await params;
+  const lang = locale && ["en", "ur", "ar"].includes(locale) ? locale : "en";
   return (
-    <html lang={lang} dir={lang === "en" ? "ltr" : "rtl"} suppressHydrationWarning>
+    <html
+      className={latin.variable + " " + arabic.variable}
+      lang={lang}
+      dir={lang === "en" ? "ltr" : "rtl"}
+      suppressHydrationWarning
+    >
       <body className="antialiased">{children}</body>
     </html>
   );

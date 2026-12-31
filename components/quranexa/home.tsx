@@ -56,7 +56,7 @@ export function Home({
             hello: "ہر دن، کچھ اور قریب۔",
             title: ["پوچھیں۔ پڑھیں۔", "سمجھیں۔"],
             hint: "آپ کیا جاننا چاہتے ہیں؟",
-            ask: "Quran -EXA سے پوچھیں",
+            ask: "قرآن ایکسا سے پوچھیں",
             read: "قرآن پڑھیں",
             daily: "غور و فکر کا ایک لمحہ",
           }
@@ -131,7 +131,7 @@ export function Home({
                 input.current?.scrollIntoView({ block: "center" });
               }}
             >
-              <Sparkles size={17} />
+              <span className="exa-ai nav-ai" aria-hidden />
               {copy.ask}
             </button>
           </div>
@@ -159,14 +159,14 @@ export function Home({
             className="text-link"
             href={`/${locale}/ask?context=${encodeURIComponent(daily.id)}`}
           >
-            <Sparkles size={15} />
+            <span className="exa-ai nav-ai" aria-hidden />
             {d.ask}
           </Link>
         </article>
         <div className="ask-desk">
           <div className="moment-h">
             <label htmlFor="home-question">{copy.hint}</label>
-            <Sparkles size={20} />
+            <span className="exa-ai nav-ai" aria-hidden />
           </div>
           <form onSubmit={ask}>
             <textarea
@@ -210,7 +210,10 @@ export function Home({
           </div>
           <p className="by-aio">
             <ShieldCheck size={14} />
-            <bdi>Auronix Intelligence</bdi> · {d.sources}
+            <bdi>
+              {locale === "ur" ? "اورونکس انٹیلیجنس" : "Auronix Intelligence"}
+            </bdi>{" "}
+            · {d.sources}
           </p>
         </div>
       </section>

@@ -18,7 +18,7 @@ import {
   Search,
   Share2,
   ShieldCheck,
-  Sparkles,
+  SlidersHorizontal,
   Square,
   ThumbsUp,
   X,
@@ -72,6 +72,7 @@ export function Chat({
   const { locale, d, prefs, setPrefs, items, save, signedIn, ready, user } =
     useQ();
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [options, setOptions] = useState(false);
   const [online, setOnline] = useState(false);
   const [animated, setAnimated] = useState(false);
   const [question, setQuestion] = useState(initialQuestion);
@@ -91,9 +92,41 @@ export function Chat({
   const abort = useRef<AbortController | null>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const latestTurn = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const writes = useRef<Promise<void>>(Promise.resolve());
   const follow = useRef(true);
   const restored = useRef(false);
 
+  useEffect(() => {
+    const frame = scroller.current?.closest<HTMLElement>("[lang][dir]");
+    const viewport = window.visualViewport;
+    if (!viewport || !frame) return;
+    function resize() {
+      if (!viewport || !frame || viewport.scale !== 1) return;
+      frame.style.setProperty("--chat-height", viewport.height + "px");
+      frame.style.setProperty("--chat-top", viewport.offsetTop + "px");
+      frame.classList.toggle(
+        "typing-small",
+        viewport.height < 475 || window.innerHeight - viewport.height > 125,
+      );
+    }
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+      frame.style.removeProperty("--chat-height");
+      frame.style.removeProperty("--chat-top");
+      frame.classList.remove("typing-small");
+    };
+  }, []);
+  useEffect(() => {
+    const area = composer.current;
+    if (!area) return;
+    area.style.height = "auto";
+    area.style.height = area.scrollHeight + "px";
+  }, [question]);
   const queued = useRef("");
   useEffect(() => {
     if (initialQuestion || context) return;
@@ -112,13 +145,7 @@ export function Chat({
   }, [initialQuestion, context]);
 
   useEffect(() => {
-    if (
-      !queued.current ||
-      question !== queued.current ||
-      !ready ||
-      (!signedIn && remaining === null) ||
-      busy
-    )
+    if (!queued.current || question !== queued.current || !ready || busy)
       return;
     const text = queued.current;
     queued.current = "";
@@ -142,7 +169,9 @@ export function Chat({
       turns.length
     )
       return;
-    const recent = chats[0];
+    const recent = chats.find(
+      (c) => c.value.turns?.at(-1)?.answer?.language === locale,
+    );
     if (recent) {
       setTurns(recent.value.turns || []);
       setId(recent.id);
@@ -156,11 +185,18 @@ export function Chat({
     // growing response while someone is reading or scrolling to a source.
     if (!turns.length || !follow.current) return;
     const frame = requestAnimationFrame(() => {
-      latestTurn.current?.scrollIntoView({
+      const panel = scroller.current;
+      const latest = latestTurn.current;
+      if (!panel || !latest) return;
+      panel.scrollTo({
+        top:
+          panel.scrollTop +
+          latest.getBoundingClientRect().top -
+          panel.getBoundingClientRect().top -
+          14,
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
           ? "instant"
           : "smooth",
-        block: "start",
       });
       follow.current = false;
     });
@@ -174,17 +210,21 @@ export function Chat({
       setRemaining(null);
       return;
     }
-    fetch("/api/guest")
+    const controller = new AbortController();
+    fetch("/api/guest", { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((v) => {
-        if (v) setRemaining(v.remaining);
+        if (v && !controller.signal.aborted)
+          setRemaining((n) => n ?? v.remaining);
       })
       .catch(() => {});
+    return () => controller.abort();
   }, [signedIn]);
 
   async function makeTitle(q: string) {
     try {
       const r = await fetch("/api/chat-title", {
+        signal: AbortSignal.timeout(4500),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: q, language: prefs.aiLanguage }),
@@ -205,7 +245,9 @@ export function Chat({
     const previous = items.find((x) => x.id === chatId)?.value;
     const first = base.length === 0;
     const title = first
-      ? await makeTitle(q)
+      ? locale === "ur"
+        ? q.slice(0, 65)
+        : await makeTitle(q)
       : previous?.title || base[0]?.question?.slice(0, 65) || q.slice(0, 65);
     await save(chatId, "chat", {
       title,
@@ -217,11 +259,21 @@ export function Chat({
     });
   }
 
+  function enqueueSave(...args: Parameters<typeof saveConversation>) {
+    writes.current = writes.current
+      .then(() => saveConversation(...args))
+      .catch(() => {
+        toast.error(d.tryAgain);
+      });
+  }
+
   async function send(q = question, regenerate = false) {
     const trimmed = q.trim();
     if (trimmed.length < 2 || busy) return;
     queued.current = "";
-    if (!signedIn && remaining === null) {
+    if (!ready) {
+      queued.current = trimmed;
+      setQuestion(trimmed);
       toast(d.loading);
       return;
     }
@@ -276,7 +328,7 @@ export function Chat({
           },
         ];
         setTurns(completed);
-        await saveConversation(chatId, base, completed, trimmed);
+        enqueueSave(chatId, base, completed, trimmed);
         return;
       }
 
@@ -286,7 +338,7 @@ export function Chat({
           { question: trimmed, error: d.tryAgain },
         ];
         setTurns(completed);
-        await saveConversation(chatId, base, completed, trimmed);
+        enqueueSave(chatId, base, completed, trimmed);
         return;
       }
 
@@ -338,7 +390,7 @@ export function Chat({
           ? [...base, { question: trimmed, error: streamError || d.tryAgain }]
           : [...base, { question: trimmed, answer: finalAnswer }];
       setTurns(completed);
-      await saveConversation(chatId, base, completed, trimmed);
+      enqueueSave(chatId, base, completed, trimmed);
     } catch (error) {
       if ((error as Error).name === "AbortError") {
         setTurns(base);
@@ -349,7 +401,7 @@ export function Chat({
           { question: trimmed, error: d.tryAgain },
         ];
         setTurns(failed);
-        await saveConversation(chatId, base, failed, trimmed);
+        enqueueSave(chatId, base, failed, trimmed);
       }
     } finally {
       setBusy(false);
@@ -389,7 +441,8 @@ export function Chat({
     setId("");
     setQuestion("");
     setAttached(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scroller.current?.scrollTo(0, 0);
+    composer.current?.focus({ preventScroll: true });
   }
 
   function loadChat(chat: any) {
@@ -401,16 +454,28 @@ export function Chat({
     follow.current = true;
   }
 
+  const webLabel =
+    locale === "ur"
+      ? "قرآن کی آن لائن تلاش"
+      : locale === "ar"
+        ? "بحث قرآني على الويب"
+        : "Quran web search";
+  const optionLabel =
+    locale === "ur"
+      ? "گفتگو کی ترتیبات"
+      : locale === "ar"
+        ? "إعدادات المحادثة"
+        : "Chat settings";
   return (
     <div className="chat-page">
       <div className="chat-toolbar">
         <span>
-          <Sparkles size={19} />
+          <span className="exa-ai nav-ai" aria-hidden />
           {d.ask}
         </span>
         <div>
           <Sheet>
-            <SheetTrigger className="button secondary">
+            <SheetTrigger className="button secondary" aria-label={d.chats}>
               <History size={16} />
               <span>{d.chats}</span>
             </SheetTrigger>
@@ -454,6 +519,7 @@ export function Chat({
           <button
             className="button secondary"
             disabled={busy}
+            aria-label={d.newChat}
             onClick={newChat}
           >
             <Plus size={17} />
@@ -462,303 +528,322 @@ export function Chat({
         </div>
       </div>
 
-      {!turns.length && (
-        <div className="chat-welcome">
-          <span className="chat-emblem">
-            <span className="exa-ai" />
-          </span>
-          <p className="eyebrow" dir="ltr">
-            Auronix Intelligence
-          </p>
-          <h1>
-            {locale === "en"
-              ? "What would you like to explore?"
-              : locale === "ur"
-                ? "آپ کیا جاننا چاہتے ہیں؟"
-                : "ماذا تود أن تستكشف؟"}
-          </h1>
-          <p>{d.sourceNote}</p>
-          <div className="prompt-grid">
-            {[
-              [
-                "explain",
-                locale === "en"
-                  ? "Explain Surah Al-Fatihah"
-                  : locale === "ur"
-                    ? "سورۃ الفاتحہ کی وضاحت کریں"
-                    : "اشرح سورة الفاتحة",
-              ],
-              [
-                "find",
-                locale === "en"
-                  ? "Find verses about patience"
-                  : locale === "ur"
-                    ? "صبر کے بارے میں آیات تلاش کریں"
-                    : "آيات عن الصبر",
-              ],
-              [
-                "hadith",
-                locale === "en"
-                  ? "Which Hadith discusses intentions?"
-                  : locale === "ur"
-                    ? "نیت کے بارے میں حدیث"
-                    : "حديث عن النية",
-              ],
-              [
-                "simple",
-                locale === "en"
-                  ? "Explain Quran 2:255"
-                  : locale === "ur"
-                    ? "آیت 2:255 کی وضاحت کریں"
-                    : "اشرح الآية 2:255",
-              ],
-            ].map(([nextMode, prompt]) => (
-              <button
-                key={nextMode}
-                onClick={() => {
-                  setMode(nextMode);
-                  setQuestion(prompt);
-                  composer.current?.focus();
-                }}
-              >
-                <BookOpen size={18} />
-                <span>{prompt}</span>
-                <ArrowUpRight size={16} />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      <div
+        ref={scroller}
+        className="message-scroll"
+        role="region"
+        aria-label={d.chats}
+        tabIndex={0}
+      >
+        {!turns.length && (
+          <div className="chat-welcome">
+            <span className="chat-emblem">
+              <span className="exa-ai" />
+            </span>
 
-      <div className="chat-turns" aria-busy={busy}>
-        {turns.map((turn, index) => (
-          <div
-            className="chat-turn"
-            ref={index === turns.length - 1 ? latestTurn : null}
-            key={`${index}-${turn.question}`}
-          >
-            <div className="user-message" dir="auto">
-              {turn.question}
+            <h1>
+              {locale === "en"
+                ? "What would you like to explore?"
+                : locale === "ur"
+                  ? "آپ کیا جاننا چاہتے ہیں؟"
+                  : "ماذا تود أن تستكشف؟"}
+            </h1>
+
+            <div className="prompt-grid">
+              {[
+                [
+                  "explain",
+                  locale === "en"
+                    ? "Explain Surah Al-Fatihah"
+                    : locale === "ur"
+                      ? "سورۃ الفاتحہ کی وضاحت کریں"
+                      : "اشرح سورة الفاتحة",
+                ],
+                [
+                  "find",
+                  locale === "en"
+                    ? "Find verses about patience"
+                    : locale === "ur"
+                      ? "صبر کے بارے میں آیات تلاش کریں"
+                      : "آيات عن الصبر",
+                ],
+                [
+                  "hadith",
+                  locale === "en"
+                    ? "Which Hadith discusses intentions?"
+                    : locale === "ur"
+                      ? "نیت کے بارے میں حدیث"
+                      : "حديث عن النية",
+                ],
+                [
+                  "simple",
+                  locale === "en"
+                    ? "Explain Quran 2:255"
+                    : locale === "ur"
+                      ? "آیت 2:255 کی وضاحت کریں"
+                      : "اشرح الآية 2:255",
+                ],
+              ].map(([nextMode, prompt]) => (
+                <button
+                  key={nextMode}
+                  onClick={() => {
+                    setMode(nextMode);
+                    setQuestion(prompt);
+                    composer.current?.focus();
+                  }}
+                >
+                  <BookOpen size={18} />
+                  <span>{prompt}</span>
+                  <ArrowUpRight size={16} />
+                </button>
+              ))}
             </div>
-            <div className="assistant-message">
-              <div className="assistant-label">
-                <span aria-hidden="true" className="exa-ai" />{" "}
-                <bdi>Quran -EXA</bdi> <small>{d.explanation}</small>
+          </div>
+        )}
+
+        <div className="chat-turns" aria-busy={busy}>
+          {turns.map((turn, index) => (
+            <div
+              className="chat-turn"
+              ref={index === turns.length - 1 ? latestTurn : null}
+              key={`${index}-${turn.question}`}
+            >
+              <div className="user-message" dir="auto">
+                {turn.question}
               </div>
-              {turn.error && (
-                <div className="notice">
-                  {turn.error}{" "}
-                  {index === turns.length - 1 && (
-                    <button
-                      type="button"
-                      className="text-link"
-                      disabled={busy}
-                      onClick={() => send(turn.question, true)}
-                    >
-                      <RotateCcw size={15} />
-                      {d.regenerate}
-                    </button>
-                  )}
+              <div className="assistant-message">
+                <div className="assistant-label">
+                  <span aria-hidden="true" className="exa-ai" />{" "}
+                  <bdi>{d.brand}</bdi> <small>{d.explanation}</small>
                 </div>
-              )}
-              {turn.answer && (
-                <>
-                  <div
-                    lang={turn.answer.language}
-                    dir={turn.answer.language === "en" ? "ltr" : "rtl"}
-                  >
-                    {turn.answer.claims.map((claim, claimIndex) => (
-                      <div key={claimIndex} className="answer-claim">
-                        <p>
-                          <Typewriter
-                            delay={claimIndex * 650}
-                            text={claim.text}
-                            animate={animated && index === turns.length - 1}
-                          />
-                        </p>
-                        <div className="citation-tags">
-                          {claim.sourceIds.map((sourceId) => {
-                            const found = turn.answer?.sources.find(
-                              (source) => source.id === sourceId,
-                            );
-                            return found ? (
-                              <a
-                                key={sourceId}
-                                href={`#source-${index}-${sourceId}`}
-                              >
-                                <sup>
-                                  {turn.answer!.sources.indexOf(found) + 1}
-                                </sup>
-                                {sourceLabel(found, locale)}
-                              </a>
-                            ) : null;
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {turn.answer.online && (
-                    <p className="lookup-state">
-                      <Globe2 size={14} />
-                      {turn.answer.online.sourceIds.length
-                        ? locale === "ur"
-                          ? "آن لائن قرآن کے حوالے مقامی متن سے ملائے گئے"
-                          : locale === "ar"
-                            ? "طوبقت مراجع الويب مع النص المحلي"
-                            : "Quran references matched to our library"
-                        : locale === "ur"
-                          ? "صرف مقامی ماخذ استعمال کیے گئے"
-                          : locale === "ar"
-                            ? "استُخدمت المصادر المحلية فقط"
-                            : "Local sources only · " +
-                              (turn.answer.online.state === "unavailable"
-                                ? "online index unavailable"
-                                : "no additional online references used")}
-                    </p>
-                  )}
-                  {!!turn.answer.sources.length && (
-                    <>
-                      <h3 className="chat-source-title">
-                        <ShieldCheck size={16} />
-                        {d.sources}
-                      </h3>
-                      <div className="chat-source-cards">
-                        {turn.answer.sources.map((source, number) => (
-                          <div
-                            key={source.id}
-                            id={`source-${index}-${source.id}`}
-                          >
-                            <div className="source-ribbon">
-                              <span>{number + 1}</span>
-                              <Link href={`/${locale}${source.url}`}>
-                                {sourceLabel(source, locale)}
-                              </Link>
-                              {turn.answer?.online?.sourceIds?.includes(
-                                source.id,
-                              ) &&
-                                source.kind === "quran" && (
-                                  <a
-                                    href={`https://quran.com/${Number(source.surah)}/${Number(source.ayah)}`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    Quran.com ↗
-                                  </a>
-                                )}
-                            </div>
-                            <SourceCard source={source} compact />
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  )}
-
-                  <div className="answer-actions">
-                    <button
-                      aria-label={d.copy}
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(
-                            turn.answer!.claims.map((c) => c.text).join("\n\n"),
-                          );
-                          toast.success(d.copied);
-                        } catch {
-                          toast.error(d.tryAgain);
-                        }
-                      }}
-                    >
-                      <Copy size={16} />
-                    </button>
-                    <button
-                      aria-label={d.share}
-                      onClick={async () => {
-                        const text = turn
-                          .answer!.claims.map((c) => c.text)
-                          .join("\n\n");
-                        try {
-                          if (navigator.share)
-                            await navigator.share({
-                              title: "Quran -EXA",
-                              text,
-                            });
-                          else {
-                            await navigator.clipboard.writeText(text);
-                            toast.success(d.copied);
-                          }
-                        } catch {}
-                      }}
-                    >
-                      <Share2 size={16} />
-                    </button>
-                    <button
-                      aria-label={d.helpful}
-                      onClick={() => feedback(turn.answer!, "helpful")}
-                    >
-                      <ThumbsUp size={16} />
-                    </button>
-                    <button
-                      aria-label={d.report}
-                      onClick={() => setReport(turn.answer!)}
-                    >
-                      <Flag size={16} />
-                    </button>
+                {turn.error && (
+                  <div className="notice">
+                    {turn.error}{" "}
                     {index === turns.length - 1 && (
                       <button
+                        type="button"
+                        className="text-link"
                         disabled={busy}
                         onClick={() => send(turn.question, true)}
                       >
-                        <RotateCcw size={16} />
+                        <RotateCcw size={15} />
                         {d.regenerate}
                       </button>
                     )}
                   </div>
+                )}
+                {turn.answer && (
+                  <>
+                    <div
+                      lang={turn.answer.language}
+                      dir={turn.answer.language === "en" ? "ltr" : "rtl"}
+                    >
+                      {turn.answer.claims.map((claim, claimIndex) => (
+                        <div key={claimIndex} className="answer-claim">
+                          <p>
+                            <Typewriter
+                              delay={claimIndex * 95}
+                              text={claim.text}
+                              animate={animated && index === turns.length - 1}
+                            />
+                          </p>
+                          <div className="citation-tags">
+                            {claim.sourceIds.map((sourceId) => {
+                              const found = turn.answer?.sources.find(
+                                (source) => source.id === sourceId,
+                              );
+                              return found ? (
+                                <a
+                                  key={sourceId}
+                                  onClick={(e) => {
+                                    const target = document.getElementById(
+                                      e.currentTarget.hash.slice(1),
+                                    );
+                                    const group = target?.closest("details");
+                                    if (group) group.open = true;
+                                  }}
+                                  href={`#source-${index}-${sourceId}`}
+                                >
+                                  <sup>
+                                    {turn.answer!.sources.indexOf(found) + 1}
+                                  </sup>
+                                  {sourceLabel(found, locale)}
+                                </a>
+                              ) : null;
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
 
-                  <div className="followups">
-                    {(turn.answer.suggestions || []).map((suggestion) => (
+                    {turn.answer.online && (
+                      <p className="lookup-state">
+                        <Globe2 size={14} />
+                        {turn.answer.online.sourceIds.length
+                          ? locale === "ur"
+                            ? "آن لائن قرآن کے حوالے مقامی متن سے ملائے گئے"
+                            : locale === "ar"
+                              ? "طوبقت مراجع الويب مع النص المحلي"
+                              : "Quran references matched to our library"
+                          : locale === "ur"
+                            ? "صرف مقامی ماخذ استعمال کیے گئے"
+                            : locale === "ar"
+                              ? "استُخدمت المصادر المحلية فقط"
+                              : "Local sources only · " +
+                                (turn.answer.online.state === "unavailable"
+                                  ? "online index unavailable"
+                                  : "no additional online references used")}
+                      </p>
+                    )}
+                    {!!turn.answer.sources.length && (
+                      <>
+                        <details className="source-fold">
+                          <summary className="chat-source-title">
+                            <ShieldCheck size={16} />
+                            {d.sources} ({turn.answer.sources.length})
+                          </summary>
+                          <div className="chat-source-cards">
+                            {turn.answer.sources.map((source, number) => (
+                              <div
+                                key={source.id}
+                                id={`source-${index}-${source.id}`}
+                              >
+                                <div className="source-ribbon">
+                                  <span>{number + 1}</span>
+                                  <Link href={`/${locale}${source.url}`}>
+                                    {sourceLabel(source, locale)}
+                                  </Link>
+                                  {turn.answer?.online?.sourceIds?.includes(
+                                    source.id,
+                                  ) &&
+                                    source.kind === "quran" && (
+                                      <a
+                                        href={`https://quran.com/${Number(source.surah)}/${Number(source.ayah)}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                      >
+                                        {locale === "ur"
+                                          ? "قرآن ڈاٹ کام"
+                                          : "Quran.com"}{" "}
+                                        ↗
+                                      </a>
+                                    )}
+                                </div>
+                                <SourceCard source={source} compact />
+                              </div>
+                            ))}
+                          </div>
+                        </details>
+                      </>
+                    )}
+
+                    <div className="answer-actions">
                       <button
-                        disabled={busy}
-                        key={suggestion}
-                        onClick={() => {
-                          setQuestion(suggestion);
-                          composer.current?.focus();
+                        aria-label={d.copy}
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(
+                              turn
+                                .answer!.claims.map((c) => c.text)
+                                .join("\n\n"),
+                            );
+                            toast.success(d.copied);
+                          } catch {
+                            toast.error(d.tryAgain);
+                          }
                         }}
                       >
-                        {suggestion}
+                        <Copy size={16} />
                       </button>
-                    ))}
-                  </div>
-                </>
-              )}
-              {turn.sources?.map((source) => (
-                <SourceCard key={source.id} source={source} compact />
-              ))}
+                      <button
+                        aria-label={d.share}
+                        onClick={async () => {
+                          const text = turn
+                            .answer!.claims.map((c) => c.text)
+                            .join("\n\n");
+                          try {
+                            if (navigator.share)
+                              await navigator.share({
+                                title: "Quran -EXA",
+                                text,
+                              });
+                            else {
+                              await navigator.clipboard.writeText(text);
+                              toast.success(d.copied);
+                            }
+                          } catch {}
+                        }}
+                      >
+                        <Share2 size={16} />
+                      </button>
+                      <button
+                        aria-label={d.helpful}
+                        onClick={() => feedback(turn.answer!, "helpful")}
+                      >
+                        <ThumbsUp size={16} />
+                      </button>
+                      <button
+                        aria-label={d.report}
+                        onClick={() => setReport(turn.answer!)}
+                      >
+                        <Flag size={16} />
+                      </button>
+                      {index === turns.length - 1 && (
+                        <button
+                          disabled={busy}
+                          onClick={() => send(turn.question, true)}
+                        >
+                          <RotateCcw size={16} />
+                          {d.regenerate}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="followups">
+                      {(turn.answer.suggestions || []).map((suggestion) => (
+                        <button
+                          disabled={busy}
+                          key={suggestion}
+                          onClick={() => {
+                            setQuestion(suggestion);
+                            composer.current?.focus();
+                          }}
+                        >
+                          {suggestion}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {turn.sources?.map((source) => (
+                  <SourceCard key={source.id} source={source} compact />
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
-
-      {busy && !turns.at(-1)?.answer && !turns.at(-1)?.error && (
-        <div className="chat-loading" role="status">
-          <span className="exa-ai" aria-hidden="true" />
-          <span className="orbit" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          {locale === "en"
-            ? "Checking sources"
-            : locale === "ur"
-              ? "حوالے دیکھے جا رہے ہیں"
-              : "جارٍ التحقق من المصادر"}
+          ))}
         </div>
-      )}
 
+        {busy && !turns.at(-1)?.answer && !turns.at(-1)?.error && (
+          <div className="chat-loading" role="status">
+            <span className="exa-ai" aria-hidden="true" />
+            <span className="orbit" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            {locale === "en"
+              ? "Checking sources"
+              : locale === "ur"
+                ? "حوالے دیکھے جا رہے ہیں"
+                : "جارٍ التحقق من المصادر"}
+          </div>
+        )}
+      </div>
       <div className="composer-wrap">
         {attached && (
           <div className="attached-context">
             <BookOpen size={16} />
-            {sourceLabel(attached, locale)}
+            {attached.kind ? sourceLabel(attached, locale) : d.sources}
             <button aria-label={d.remove} onClick={() => setAttached(null)}>
               <X size={16} />
             </button>
@@ -771,11 +856,20 @@ export function Chat({
             send();
           }}
         >
+          <button
+            className="tool-button"
+            type="button"
+            aria-label={optionLabel}
+            title={optionLabel}
+            onClick={() => setOptions(true)}
+          >
+            <SlidersHorizontal size={18} />
+          </button>
           <textarea
             ref={composer}
             maxLength={1800}
             minLength={2}
-            rows={2}
+            rows={1}
             dir="auto"
             value={question}
             onChange={(event) => {
@@ -783,7 +877,13 @@ export function Chat({
               setQuestion(event.target.value);
             }}
             aria-label={d.question}
-            placeholder={d.askHint}
+            placeholder={
+              locale === "ur"
+                ? "سوال لکھیں…"
+                : locale === "ar"
+                  ? "اكتب سؤالك…"
+                  : "Ask a question…"
+            }
             onKeyDown={(event) => {
               if (
                 event.key === "Enter" &&
@@ -795,98 +895,114 @@ export function Chat({
               }
             }}
           />
-          <div className="online-tools">
+          <button
+            type="button"
+            className="tool-button"
+            title={webLabel}
+            aria-label={webLabel}
+            aria-pressed={online}
+            disabled={busy}
+            onClick={() => setOnline(!online)}
+          >
+            <Globe2 size={18} />
+          </button>
+          {busy ? (
             <button
               type="button"
-              aria-pressed={online}
-              disabled={busy}
-              onClick={() => setOnline(!online)}
+              className="send-button"
+              aria-label={d.stop}
+              onClick={() => abort.current?.abort()}
             >
-              <Globe2 size={15} />
-              {locale === "ur"
-                ? "قرآن ویب تلاش"
-                : locale === "ar"
-                  ? "بحث قرآني على الويب"
-                  : "Quran web search"}
+              <Square size={17} />
             </button>
-            {online && (
-              <small>
-                {locale === "ur"
-                  ? "صرف منتخب قرآنی موضوعات"
-                  : locale === "ar"
-                    ? "موضوعات قرآنية محددة فقط"
-                    : "Approved topics only · Al Quran Cloud"}
-              </small>
-            )}
-          </div>
-          <div className="composer-bottom">
-            <div>
-              <Choice
-                label={d.modes}
-                value={mode}
-                onChange={setMode}
-                options={[
-                  { value: "ask", label: d.ask },
-                  { value: "explain", label: d.explain },
-                  { value: "simple", label: d.simple },
-                  { value: "find", label: d.find },
-                  { value: "hadith", label: d.hadith },
-                  { value: "compare", label: d.compare },
-                  { value: "tafsir", label: d.tafsir },
-                ]}
-              />
-              <Choice
-                label={d.answerLanguage}
-                value={prefs.aiLanguage}
-                onChange={(value) =>
-                  setPrefs({ ...prefs, aiLanguage: value as any })
-                }
-                options={languageOptions(locale)}
-              />
-            </div>
-            {busy ? (
-              <button
-                type="button"
-                className="send-button"
-                aria-label={d.stop}
-                onClick={() => abort.current?.abort()}
-              >
-                <Square size={17} />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                className="send-button"
-                disabled={question.trim().length < 2}
-                aria-label={d.send}
-              >
-                <ArrowUp size={21} />
-              </button>
-            )}
-          </div>
+          ) : (
+            <button
+              type="submit"
+              className="send-button"
+              disabled={question.trim().length < 2}
+              aria-label={d.send}
+            >
+              <ArrowUp size={21} />
+            </button>
+          )}
         </form>
-        <p className="composer-note">
-          <ShieldCheck size={13} />
-          <bdi>Auronix Intelligence</bdi> · {d.sourceNote}
-        </p>
-        {!signedIn && (
-          <div className="guest-chat-note">
-            <p>{d.guestChatNote}</p>
-            <p>
-              {remaining === null
-                ? d.guestQuota
-                : `${remaining.toLocaleString(locale)} / 10 ${d.messagesLeft}`}
-            </p>
-            <Link className="text-link" href={`/${locale}/login`}>
-              {locale === "ur"
-                ? "کھاتے کے ساتھ ہم آہنگ کریں"
-                : locale === "ar"
-                  ? "سجّل الدخول للمزامنة"
-                  : "Sign in to sync across devices"}
-            </Link>
-          </div>
-        )}
       </div>
+      <Dialog open={options} onOpenChange={setOptions}>
+        <DialogContent
+          className="chat-options"
+          dir={locale === "en" ? "ltr" : "rtl"}
+        >
+          <DialogHeader>
+            <DialogTitle>{optionLabel}</DialogTitle>
+          </DialogHeader>
+          <span>{d.modes}</span>
+          <Choice
+            label={d.modes}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "ask", label: d.ask },
+              { value: "explain", label: d.explain },
+              { value: "simple", label: d.simple },
+              { value: "find", label: d.find },
+              { value: "hadith", label: d.hadith },
+              { value: "compare", label: d.compare },
+              { value: "tafsir", label: d.tafsir },
+            ]}
+          />
+          <span>{d.answerLanguage}</span>
+          <Choice
+            label={d.answerLanguage}
+            value={prefs.aiLanguage}
+            onChange={(value) =>
+              setPrefs({ ...prefs, aiLanguage: value as any })
+            }
+            options={languageOptions(locale)}
+          />
+
+          <button
+            type="button"
+            className="button secondary"
+            aria-pressed={online}
+            disabled={busy}
+            onClick={() => setOnline(!online)}
+          >
+            <Globe2 size={16} />
+            {webLabel}
+          </button>
+          <small>
+            {locale === "ur"
+              ? "صرف منتخب قرآنی موضوعات"
+              : locale === "ar"
+                ? "موضوعات قرآنية محددة فقط"
+                : "Approved topics only · Al Quran Cloud"}
+          </small>
+          <p className="composer-note">
+            <ShieldCheck size={13} />
+            <bdi>
+              {locale === "ur" ? "اورونکس انٹیلیجنس" : "Auronix Intelligence"}
+            </bdi>{" "}
+            · {d.sourceNote}
+          </p>
+          {!signedIn && (
+            <div className="guest-chat-note">
+              <p>{d.guestChatNote}</p>
+              <p>
+                {remaining === null
+                  ? d.guestQuota
+                  : `${remaining.toLocaleString(locale)} / 10 ${d.messagesLeft}`}
+              </p>
+              <Link className="text-link" href={`/${locale}/login`}>
+                {locale === "ur"
+                  ? "کھاتے کے ساتھ ہم آہنگ کریں"
+                  : locale === "ar"
+                    ? "سجّل الدخول للمزامنة"
+                    : "Sign in to sync across devices"}
+              </Link>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!report} onOpenChange={() => setReport(null)}>
         <DialogContent>
