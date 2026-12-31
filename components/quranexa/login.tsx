@@ -417,53 +417,14 @@ export function Login() {
         </Link>
         <p className="auth-legal">
           {locale === "ur"
-            ? "داخل ہو کر آپ Quran -EXA کی رازداری کی پالیسی سے اتفاق کرتے ہیں۔"
+            ? "جاری رکھ کر آپ استعمال کی شرائط سے اتفاق کرتے ہیں۔ ہماری رازداری کی پالیسی بھی پڑھیں۔"
             : locale === "ar"
-              ? "بالمتابعة، فإنك توافق على سياسة خصوصية Quran -EXA."
-              : "By continuing, you agree to Quran -EXA’s privacy practices."}{" "}
+              ? "بالمتابعة فإنك توافق على شروط الخدمة. يرجى قراءة سياسة الخصوصية."
+              : "By continuing, you agree to the Terms of Service. Please review our Privacy Policy."}{" "}
+          <Link href={`/${locale}/terms`}>{tr("Terms of Service", "استعمال کی شرائط", "شروط الخدمة")}</Link>{" · "}
           <Link href={`/${locale}/privacy`}>{d.privacy}</Link>
         </p>
       </div>
-    </section>
-  );
-}
-
-export function Privacy() {
-  const { locale, d } = useQ();
-  return (
-    <section className="prose-panel">
-      <h1>{d.privacy}</h1>
-      <h2>Auronix Intelligence</h2>
-      <p>
-        {locale === "ur"
-          ? "جواب تیار کرنے کے لیے آپ کا سوال اور متعلقہ ماخذ کے اقتباسات اورونکس انٹیلیجنس کو بھیجے جاتے ہیں۔"
-          : locale === "ar"
-            ? "يُرسل سؤالك ومقتطفات المصادر ذات الصلة إلى أورونيكس إنتليجنس لإنشاء الإجابة."
-            : "When you ask a question, Quran -EXA sends it and selected source excerpts to Auronix Intelligence for an explanation. It can also send your first question to generate a chat title. No account token or saved chat history is forwarded."}
-      </p>
-      <p>
-        {locale === "ur"
-          ? "اختیاری ویب تلاش صرف ایک طے شدہ موضوع القرآن کلاؤڈ کو بھیجتی ہے۔ آپ کا پورا سوال نہیں بھیجا جاتا۔"
-          : locale === "ar"
-            ? "يرسل البحث الاختياري كلمة موضوع محددة إلى Al Quran Cloud دون نص سؤالك."
-            : "Optional Quran web search sends one predefined topic to Al Quran Cloud. Your full question stays out of that lookup. Only verse references matched in the local library are used."}
-      </p>
-      <h2>{d.cookies}</h2>
-      <p>
-        {locale === "ur"
-          ? "مہمان کے دس پیغامات کی حد یاد رکھنے کے لیے ایک ضروری محفوظ شناختی نشان استعمال ہوتا ہے۔ گفتگو اس براؤزر کے مقامی ذخیرے میں محفوظ ہوتی ہے۔"
-          : locale === "ar"
-            ? "يُستخدم ملف تعريف آمن وضروري لتذكر حد رسائل الضيف. تُحفظ محادثات الضيف محليًا على هذا المتصفح."
-            : "An essential secure cookie remembers the guest message allowance. Guest conversations are stored locally in this browser."}
-      </p>
-      <h2>{d.chats}</h2>
-      <p>
-        {locale === "ur"
-          ? "داخل شدہ صارف کی گفتگو مخصوص Quran -EXA گفتگو ڈیٹابیس میں محفوظ ہوتی ہے۔ محفوظ آیات، مطالعے کی تاریخ، تصویر اور ترجیحات صارف کے الگ ڈیٹابیس میں رہتی ہیں۔ انتظام کے لیے اکاؤنٹ کی شناخت، نام، ای میل، تصدیق اور داخلے کی تاریخیں رمز بند صورت میں رکھی جاتی ہیں۔"
-          : locale === "ar"
-            ? "تُحفظ محادثات المستخدم المسجل في قاعدة محادثات Quran -EXA المخصصة، بينما تحفظ التفضيلات والمحفوظات وسجل القراءة وبيانات الملف في قاعدة بيانات المستخدم. يُحفظ معرّف الحساب والاسم والبريد وحالة التحقّق وتواريخ الدخول في سجل إداري مشفّر عند المزامنة."
-            : "Signed-in conversations are stored in the dedicated Quran -EXA chat database. Bookmarks, reading history, profile data and preferences are stored separately in the user database. When your account syncs, we keep an encrypted directory entry with your account ID, name, email, verification status and sign-in dates for administration."}
-      </p>
     </section>
   );
 }
