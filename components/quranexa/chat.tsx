@@ -311,6 +311,7 @@ export function Chat({
     const chatId = id || `chat:${crypto.randomUUID()}`;
     setId(chatId);
     const base = regenerate ? turns.slice(0, -1) : turns;
+    const previous = base.filter((t) => t.answer || t.sources?.length).at(-1);
     setTurns([...base, { question: trimmed }]);
     setQuestion("");
     setBusy(true);
@@ -339,8 +340,7 @@ export function Chat({
           context:
             attached?.id ||
             (isFollowUp(trimmed)
-              ? base.filter((t) => t.answer || t.sources?.length).at(-1)?.answer
-                  ?.sources?.[0]?.id || base.at(-1)?.sources?.[0]?.id
+              ? previous?.answer?.sources?.[0]?.id || previous?.sources?.[0]?.id
               : undefined),
         }),
         signal: controller.signal,
@@ -352,9 +352,18 @@ export function Chat({
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({ error: d.tryAgain }));
-        if(data.type==="library" && Array.isArray(data.sources)&&data.sources.length){
-          const completed:Turn[]=[...base,{question:trimmed,sources:data.sources}];
-          setTurns(completed);enqueueSave(chatId,base,completed,trimmed);return;
+        if (
+          data.type === "library" &&
+          Array.isArray(data.sources) &&
+          data.sources.length
+        ) {
+          const completed: Turn[] = [
+            ...base,
+            { question: trimmed, sources: data.sources },
+          ];
+          setTurns(completed);
+          enqueueSave(chatId, base, completed, trimmed);
+          return;
         }
         if (data.remaining === 0) setRemaining(0);
         const completed: Turn[] = [

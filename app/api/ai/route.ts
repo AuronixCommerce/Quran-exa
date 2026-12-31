@@ -1,6 +1,11 @@
 import { lookup } from "@/lib/quranexa/lookup";
 import { verseSource } from "@/lib/quranexa/sources";
-import { conversationCue, searchPlan, welcome } from "@/lib/quranexa/intent";
+import {
+  conversationCue,
+  searchPlan,
+  welcome,
+  isFollowUp,
+} from "@/lib/quranexa/intent";
 import type { Source } from "@/lib/quranexa/types";
 import { groundedReply, complete } from "@/lib/quranexa/auronix";
 export const maxDuration = 60;
@@ -156,6 +161,12 @@ export async function POST(req: Request) {
       online,
     ]);
     const selected = original.filter((x) => x.id === context);
+    const followUp =
+      selected.length > 0 &&
+      !plan.exact &&
+      !anchors.length &&
+      isFollowUp(question) &&
+      (kind === "all" || selected[0].kind === kind);
     const exact =
       kind === "all"
         ? anchors
@@ -173,6 +184,7 @@ export async function POST(req: Request) {
     ]);
     if (kind === "hadith" && sources.some((s) => s.kind === "hadith"))
       sources = sources.filter((s) => s.kind === "hadith");
+    if (followUp) sources = selected;
     // AIO can suggest short local search phrases, never a citation or an
     // unverified answer. Do not put the question in an external search URL.
     async function widen() {
@@ -251,11 +263,17 @@ export async function POST(req: Request) {
       `Mode: ${mode}.`,
     ].join("\n");
 
+    const focusedQuestion = followUp
+      ? "Explain the selected passage " +
+        selected[0].title.slice(0, 85) +
+        " in your own words. Use its own example if available. Address this follow-up about that passage: " +
+        question
+      : question;
     const explain = () =>
       groundedReply(
         sources,
         language,
-        question,
+        focusedQuestion,
         system,
         signal,
         (value, included) => {
@@ -268,7 +286,13 @@ export async function POST(req: Request) {
         },
       );
     let reply = await explain();
-    if (reply?.insufficient && !expanded && !plan.exact && !signal.aborted) {
+    if (
+      reply?.insufficient &&
+      !followUp &&
+      !expanded &&
+      !plan.exact &&
+      !signal.aborted
+    ) {
       const extra = (await widen()).filter(
         (s) => !sources.some((prev) => prev.id === s.id),
       );
@@ -280,9 +304,10 @@ export async function POST(req: Request) {
     if (req.signal.aborted) return new Response(null, { status: 499 });
     if (
       !reply?.answer &&
-      (plan.exact || intention || anchors.length || terms.length)
+      (followUp || plan.exact || intention || anchors.length || terms.length)
     ) {
       const records = unique([
+        ...(followUp ? selected : []),
         ...(intention ? [intention] : []),
         ...exact,
         ...terms,
@@ -293,7 +318,10 @@ export async function POST(req: Request) {
         // Source-only fallback is distinct from generated commentary, and free.
         return Response.json(
           { type: "library", sources: records.map(sourcePreview) },
-          { status: reply?.insufficient?422:502, headers: { "Cache-Control": "private, no-store" } },
+          {
+            status: reply?.insufficient ? 422 : 502,
+            headers: { "Cache-Control": "private, no-store" },
+          },
         );
       }
     }
