@@ -276,6 +276,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href={`/${locale}/kalmas`}>{d.kalmas}</Link>
             <Link href={`/${locale}/sources`}>{d.sourcePolicy}</Link>
             <Link href={`/${locale}/privacy`}>{d.privacy}</Link>
+            <Link href={`/${locale}/terms`}>{locale==="ur"?"استعمال کی شرائط":locale==="ar"?"شروط الخدمة":"Terms of Service"}</Link>
           </nav>
         </div>
         <div className="footer-bottom">
