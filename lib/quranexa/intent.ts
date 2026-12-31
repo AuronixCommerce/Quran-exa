@@ -36,7 +36,7 @@ export function conversationCue(text: string) {
     return "help";
   return null;
 }
-export type Cue = NonNullable<ReturnType<typeof conversationCue>>;
+export type Cue = NonNullable<ReturnType<typeof conversationCue>> | "unrelated";
 export function welcome(cue: Cue, locale: Locale) {
   const copy = {
     en: {
@@ -67,12 +67,23 @@ export function welcome(cue: Cue, locale: Locale) {
       examples: ["اشرح سورة الفاتحة", "ماذا يقول القرآن عن الصبر؟"],
     },
   }[locale];
-  return { text: copy[cue], examples: copy.examples };
+  return {
+    text: cue === "unrelated" ? scopeMessage(locale) : copy[cue],
+    examples: copy.examples,
+  };
 }
 
 // Anchors are only retrieval hints. Resolve every ID against the installed
 // corpus before passing it to AIO. Never use this list as an answer.
 const themes: [RegExp, string[]][] = [
+  [/\b(?:anger|angry|temper)\b|غصہ|غضب/i, ["3:134", "42:37"]],
+  [
+    /\b(?:lies|lying|falsehood|honesty|truthfulness)\b|جھوٹ|سچائی/i,
+    ["33:70", "22:30", "9:119"],
+  ],
+  [/\b(?:debt|debts|loan|lending|borrow)\b|قرض/i, ["2:282", "2:280", "2:283"]],
+  [/\b(?:envy|jealousy)\b|حسد/i, ["113:5", "4:32"]],
+
   [/ayat(?:ul| al| e)?[ -]?kursi|آیت الکرسی|آية الكرسي/i, ["2:255"]],
   [/fatih?a[h]?|فاتح[ہة]/i, ["1:1", "1:2", "1:3", "1:4", "1:5", "1:6", "1:7"]],
   [
@@ -186,4 +197,12 @@ export function isFollowUp(q: string) {
   return /\b(?:it|that|these|those|this|more|again|them|above|same|continue|elaborate|simplify|previous|further|iska|iski|isko|iske|uska|uski|usko|mazeed|dobara)\b|^(?:why|how|aur|کیوں|کیسے|مزید)[?؟!. ]*$|(?:اس |اسی |مزید|دوبارہ|پچھل|یہ |اسے|ان کی|اسکی|هذا|هذه|المزيد)/i.test(
     q.trim(),
   );
+}
+
+export function scopeMessage(language: Locale) {
+  return {
+    en: "This question isn’t related to Islam. I can help with the Quran, Hadith or an Islamic perspective on everyday life.",
+    ur: "یہ سوال اسلام سے متعلق نہیں ہے۔ آپ قرآن، حدیث یا روزمرہ زندگی میں اسلامی رہنمائی کے بارے میں پوچھ سکتے ہیں۔",
+    ar: "هذا السؤال لا يتعلق بالإسلام. يمكنك أن تسأل عن القرآن والحديث أو التوجيه الإسلامي في حياتك اليومية.",
+  }[language];
 }

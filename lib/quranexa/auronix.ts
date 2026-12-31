@@ -7,6 +7,7 @@ type RequestSpec = {
   question: string;
   signal: AbortSignal;
   title?: boolean;
+  planning?: boolean;
 };
 
 // The public AIO chat API returns SSE. The optional developer transport uses
@@ -16,6 +17,7 @@ export async function complete({
   question,
   signal,
   title,
+  planning,
 }: RequestSpec) {
   const key = process.env.AIO_API_KEY?.trim();
   const model = process.env.AIO_MODEL === "aio-2-fast" ? "aio-2-fast" : "aio-2";
@@ -42,7 +44,7 @@ export async function complete({
     ? {
         model,
         messages,
-        max_tokens: title ? 55 : 2200,
+        max_tokens: planning ? 220 : title ? 55 : 2200,
         temperature: 0.05,
         stream: false,
       }
@@ -53,7 +55,7 @@ export async function complete({
         preferences: {
           model,
           tone: "professional",
-          replyLength: title ? "brief" : "detailed",
+          replyLength: title || planning ? "brief" : "detailed",
           webSearch: false,
           saveHistory: false,
           shareDiagnostics: false,

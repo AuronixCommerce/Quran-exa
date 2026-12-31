@@ -416,6 +416,15 @@ export function Chat({
           if (!line) continue;
           try {
             const event = JSON.parse(line);
+            if (event.type === "welcome" && event.cue === "unrelated") {
+              const completed: Turn[] = [
+                ...base,
+                { question: trimmed, cue: "unrelated" },
+              ];
+              setTurns(completed);
+              enqueueSave(chatId, base, completed, trimmed);
+              return;
+            }
             if (event.type === "claim" && event.claim) {
               const sourceMap = new Map<string, Source>();
               [...partial.sources, ...(event.sources || [])].forEach(

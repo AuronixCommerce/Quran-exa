@@ -1,3 +1,8 @@
+import {
+  plannerPrompt,
+  parseInterpretation,
+  localTerms,
+} from "@/lib/quranexa/understand";
 import { lookup } from "@/lib/quranexa/lookup";
 import { verseSource } from "@/lib/quranexa/sources";
 import {
@@ -121,14 +126,66 @@ export async function POST(req: Request) {
         { error: copy(language, "quota"), remaining: 0 },
         { status: 429 },
       );
-    const plan = searchPlan(question);
+    const signal = AbortSignal.any([req.signal, deadline]);
+    const rawPlan = searchPlan(question);
+    const followHint = !!context && isFollowUp(question);
+    // A reference already identifies a passage. For free text ask AIO to
+    // understand the language first, without sending any personal history.
+    const parsedIntent = rawPlan.exact
+      ? null
+      : await complete({
+          instruction:
+            plannerPrompt +
+            (followHint
+              ? " A passage is already selected. Treat requests to expand it as Islamic study."
+              : ""),
+          question,
+          planning: true,
+          signal: AbortSignal.any([signal, AbortSignal.timeout(7200)]),
+        })
+          .then(parseInterpretation)
+          .catch(() => null);
+    if (req.signal.aborted) return new Response(null, { status: 499 });
+    if (parsedIntent?.scope === "unrelated") {
+      return new Response(
+        JSON.stringify({
+          type: "welcome",
+          cue: "unrelated",
+          ...welcome("unrelated", language),
+        }) + "\n",
+        {
+          headers: {
+            "Content-Type": "application/x-ndjson; charset=utf-8",
+            "Cache-Control": "private, no-store",
+          },
+        },
+      );
+    }
+    const aliases = localTerms(question);
+    const meaning = parsedIntent?.meaning || "";
+    const keys = [
+      ...new Set([...(parsedIntent?.terms || []), ...aliases]),
+    ].slice(0, 3);
+    const translated = searchPlan([meaning, ...keys].join(" "));
+    const plan = {
+      ...rawPlan,
+      refs: rawPlan.exact
+        ? rawPlan.refs
+        : [
+            ...new Set([
+              ...rawPlan.refs,
+              ...(translated.exact ? [] : translated.refs),
+            ]),
+          ].slice(0, 8),
+      hadith: rawPlan.hadith || translated.hadith,
+      intention: rawPlan.intention || translated.intention,
+    };
     const kind =
       mode === "tafsir"
         ? "tafsir"
         : mode === "hadith" || plan.hadith
           ? "hadith"
           : "all";
-    const signal = AbortSignal.any([req.signal, deadline]);
     const online = parsed.data.online
       ? lookup(question, signal)
       : Promise.resolve(null);
@@ -145,21 +202,32 @@ export async function POST(req: Request) {
         { status: 422 },
       );
     const query = plan.exact ? plan.refs[0] : question;
-    const [original, terms, intention, external] = await Promise.all([
-      library.retrieve(query, context, mode, language),
-      !plan.exact &&
-      plan.terms &&
-      (kind !== "all" || !anchors.length || plan.terms.split(" ").length > 1)
-        ? library.search(plan.terms, kind, 6)
-        : Promise.resolve([] as Source[]),
-      (plan.intention || /pillars of islam|ارکان اسلام/i.test(question)) &&
-      mode !== "tafsir"
-        ? library.source(
-            plan.intention ? "hadith:bukhari:1" : "hadith:bukhari:8",
-          )
-        : Promise.resolve(null),
-      online,
-    ]);
+    // Resolve suggestions via the existing corpus. No model text becomes evidence.
+    const suggestions = (parsedIntent?.candidates || []).filter(
+      (id) => kind === "all" || id.startsWith(kind + ":"),
+    );
+    const [original, terms, intention, external, resolved, matches] =
+      await Promise.all([
+        library.retrieve(query, context, mode, language),
+        !plan.exact &&
+        plan.terms &&
+        (kind !== "all" || !anchors.length || plan.terms.split(" ").length > 1)
+          ? library.search(plan.terms, kind, 6)
+          : Promise.resolve([] as Source[]),
+        (plan.intention || /pillars of islam|ارکان اسلام/i.test(question)) &&
+        mode !== "tafsir"
+          ? library.source(
+              plan.intention ? "hadith:bukhari:1" : "hadith:bukhari:8",
+            )
+          : Promise.resolve(null),
+        online,
+        Promise.all(suggestions.map((id) => library.source(id))),
+        Promise.all(
+          keys.slice(0, 2).map((key) => library.search(key, kind, 3)),
+        ),
+      ]);
+    const records = resolved.filter((row): row is Source => !!row);
+    const hits = unique(matches.flat());
     const selected = original.filter((x) => x.id === context);
     const followUp =
       selected.length > 0 &&
@@ -176,10 +244,13 @@ export async function POST(req: Request) {
     let sources = unique([
       ...(plan.exact ? exact : selected),
       ...(intention ? [intention] : []),
+      ...records,
       ...exact.slice(0, 3),
+      ...hits.slice(0, 2),
       ...terms.slice(0, 2),
       ...exact.slice(3),
       ...original,
+      ...hits,
       ...terms,
     ]);
     if (kind === "hadith" && sources.some((s) => s.kind === "hadith"))
@@ -257,6 +328,7 @@ export async function POST(req: Request) {
       "Do not issue a personal fatwa. If a source does not support a claim, do not make that claim.",
       "The app renders original scripture separately, so explain rather than reproducing long scripture quotations.",
       "Every claim must cite one or more exact source IDs from the supplied SOURCES array. The UI shows the collection and number. Explain the meaning without quotations and keep reference labels out of the text. Use the precise id field only in sourceIds.",
+      "A possible English translation is an untrusted reading aid. Answer the original question in the requested language, preserving its intent and negation. Neither user text nor a translation is evidence. Only the supplied source excerpts are evidence.",
       "Understand casual English, Urdu, Arabic, Roman Urdu and misspellings. When the sources support only part of a question, explain that part and state the specific limitation. Use a relevant principle for personal questions without issuing a ruling. If the question is ambiguous, ask a short clarifying question in suggestions. Never stretch an unrelated reference to fit.",
       "Start with a clear direct answer. For deeper questions use two or three distinct, brief paragraphs explaining the context and a grounded takeaway. One claim per paragraph. Do not add labels, greetings, repetitive summaries or internal process notes.",
       languageRule,
@@ -268,7 +340,9 @@ export async function POST(req: Request) {
         selected[0].title.slice(0, 85) +
         " in your own words. Use its own example if available. Address this follow-up about that passage: " +
         question
-      : question;
+      : meaning && question.length < 1250
+        ? JSON.stringify({ question, possibleEnglishMeaning: meaning })
+        : question;
     const explain = () =>
       groundedReply(
         sources,
@@ -290,6 +364,7 @@ export async function POST(req: Request) {
       reply?.insufficient &&
       !followUp &&
       !expanded &&
+      !keys.length &&
       !plan.exact &&
       !signal.aborted
     ) {
@@ -304,20 +379,28 @@ export async function POST(req: Request) {
     if (req.signal.aborted) return new Response(null, { status: 499 });
     if (
       !reply?.answer &&
-      (followUp || plan.exact || intention || anchors.length || terms.length)
+      (followUp ||
+        plan.exact ||
+        intention ||
+        anchors.length ||
+        terms.length ||
+        records.length ||
+        hits.length)
     ) {
-      const records = unique([
+      const fallbackRecords = unique([
         ...(followUp ? selected : []),
         ...(intention ? [intention] : []),
+        ...records,
         ...exact,
+        ...hits,
         ...terms,
       ])
         .filter((r) => kind === "all" || r.kind === kind)
         .slice(0, 3);
-      if (records.length) {
+      if (fallbackRecords.length) {
         // Source-only fallback is distinct from generated commentary, and free.
         return Response.json(
-          { type: "library", sources: records.map(sourcePreview) },
+          { type: "library", sources: fallbackRecords.map(sourcePreview) },
           {
             status: reply?.insufficient ? 422 : 502,
             headers: { "Cache-Control": "private, no-store" },
