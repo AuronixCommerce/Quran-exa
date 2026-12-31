@@ -13,8 +13,16 @@ async function proxy(req: Request, ctx: RouteContext) {
   const { file } = await ctx.params;
   if (!files.has(file) || (req.method === "POST" && file !== "handler"))
     return new Response(null, { status: 404 });
+  const project =
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "quranexaauthpfp";
+  if (
+    (project !== "quranexaauthpfp" && project !== "quran-exa-auronix") ||
+    (process.env.FIREBASE_AUTH_PROJECT_ID &&
+      process.env.FIREBASE_AUTH_PROJECT_ID !== project)
+  )
+    return new Response(null, { status: 503 });
   const upstream = new URL(
-    "https://quranexaauthpfp.firebaseapp.com/__/auth/" + file,
+    "https://" + project + ".firebaseapp.com/__/auth/" + file,
   );
   upstream.search = new URL(req.url).search;
   const type = req.headers.get("content-type") || "";

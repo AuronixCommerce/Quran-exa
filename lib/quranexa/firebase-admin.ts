@@ -52,6 +52,26 @@ function chatApp() {
   );
 }
 
+// Keep the reader directory independent from the staff audit store. Never
+// send a production reader credential to a newly provisioned Firebase project.
+export function auditApp() {
+  if (
+    !process.env.FIREBASE_AUDIT_CLIENT_EMAIL?.trim() &&
+    !process.env.FIREBASE_AUDIT_PRIVATE_KEY?.trim()
+  )
+    return authApp();
+  const project = "quran-exa-auronix";
+  const client = required("FIREBASE_AUDIT_CLIENT_EMAIL");
+  if (!client.endsWith("@" + project + ".iam.gserviceaccount.com"))
+    throw new Error("Invalid audit service account");
+  return namedApp(
+    "quran-exa-audit",
+    project,
+    client,
+    privateKey("FIREBASE_AUDIT_PRIVATE_KEY"),
+  );
+}
+
 export async function verifyFirebaseRequest(req: Request) {
   const header = req.headers.get("authorization") || "";
   if (!header.startsWith("Bearer ")) throw new Error("UNAUTHORIZED");

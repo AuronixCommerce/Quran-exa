@@ -1,6 +1,6 @@
 import "server-only";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { authApp, chatAdminDatabase } from "./firebase-admin";
+import { auditApp, chatAdminDatabase } from "./firebase-admin";
 import { open, seal } from "./admin";
 
 const stage =
@@ -92,7 +92,7 @@ export async function decide(
   return result.committed && updated;
 }
 function log() {
-  return getFirestore(authApp()).collection("exaAudit_" + stage);
+  return getFirestore(auditApp()).collection("exaAudit_" + stage);
 }
 export async function audit(actor: string, action: string, item: string) {
   try {
