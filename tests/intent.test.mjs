@@ -54,3 +54,23 @@ test("Common, Roman Urdu, Urdu and mixed study questions", () => {
     "orphans",
   );
 });
+
+import { isFollowUp } from "../lib/quranexa/intent.ts";
+import { validateAnswer } from "../lib/quranexa/validation.ts";
+test("Independent questions do not carry a previous citation", () => {
+  assert.equal(isFollowUp("Which Hadith discusses intentions?"), false);
+  assert.equal(isFollowUp("Explain that in simple words"), true);
+  assert.equal(isFollowUp("اس کی مزید وضاحت کریں"), true);
+});
+test("A numbered hadith is allowed only if both collection and number match the retrieved citation", () => {
+  const id = "hadith:bukhari:1";
+  const check = (text) =>
+    validateAnswer({ claims: [{ text, sourceIds: [id] }], suggestions: [] }, [
+      { id },
+    ]);
+  assert.ok(check("Sahih al-Bukhari 1"));
+  assert.ok(check("صحیح بخاری حدیث نمبر ۱"));
+  assert.equal(check("Sahih Muslim 1"), null);
+  assert.equal(check("Bukhari 8"), null);
+  assert.equal(check("صحیح بخاری حدیث نمبر ۲"), null);
+});

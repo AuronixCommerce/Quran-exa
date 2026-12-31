@@ -171,6 +171,8 @@ export async function POST(req: Request) {
       ...original,
       ...terms,
     ]);
+    if (kind === "hadith" && sources.some((s) => s.kind === "hadith"))
+      sources = sources.filter((s) => s.kind === "hadith");
     // AIO can suggest short local search phrases, never a citation or an
     // unverified answer. Do not put the question in an external search URL.
     async function widen() {
@@ -242,7 +244,7 @@ export async function POST(req: Request) {
       "Never invent Quran wording, Arabic quotations, Hadith wording, narrators, grades, Tafsir claims, rulings, numbers, scholarly positions, translator names, or citations.",
       "Do not issue a personal fatwa. If a source does not support a claim, do not make that claim.",
       "The app renders original scripture separately, so explain rather than reproducing long scripture quotations.",
-      "Every claim must cite one or more exact source IDs from the supplied SOURCES array.",
+      "Every claim must cite one or more exact source IDs from the supplied SOURCES array. The UI shows the collection and number. Explain the meaning without quotations and keep reference labels out of the text. Use the precise id field only in sourceIds.",
       "Understand casual English, Urdu, Arabic, Roman Urdu and misspellings. When the sources support only part of a question, explain that part and state the specific limitation. Use a relevant principle for personal questions without issuing a ruling. If the question is ambiguous, ask a short clarifying question in suggestions. Never stretch an unrelated reference to fit.",
       "Start with a clear direct answer. For deeper questions use two or three distinct, brief paragraphs explaining the context and a grounded takeaway. One claim per paragraph. Do not add labels, greetings, repetitive summaries or internal process notes.",
       languageRule,
@@ -276,6 +278,25 @@ export async function POST(req: Request) {
       }
     }
     if (req.signal.aborted) return new Response(null, { status: 499 });
+    if (
+      !reply?.answer &&
+      (plan.exact || intention || anchors.length || terms.length)
+    ) {
+      const records = unique([
+        ...(intention ? [intention] : []),
+        ...exact,
+        ...terms,
+      ])
+        .filter((r) => kind === "all" || r.kind === kind)
+        .slice(0, 3);
+      if (records.length) {
+        // Source-only fallback is distinct from generated commentary, and free.
+        return Response.json(
+          { type: "library", sources: records.map(sourcePreview) },
+          { status: reply?.insufficient?422:502, headers: { "Cache-Control": "private, no-store" } },
+        );
+      }
+    }
     if (reply?.insufficient)
       return Response.json(
         { error: copy(language, "evidence"), sources: [] },
@@ -286,7 +307,7 @@ export async function POST(req: Request) {
       return Response.json(
         {
           error: copy(language, "unavailable"),
-          sources: sources.map(sourcePreview),
+          sources: sources.slice(0, 3).map(sourcePreview),
         },
         { status: 502 },
       );

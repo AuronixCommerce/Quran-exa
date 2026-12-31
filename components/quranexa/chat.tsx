@@ -1,6 +1,11 @@
 "use client";
 
-import { conversationCue, welcome, type Cue } from "@/lib/quranexa/intent";
+import {
+  conversationCue,
+  welcome,
+  isFollowUp,
+  type Cue,
+} from "@/lib/quranexa/intent";
 import { takeQuestion } from "@/lib/quranexa/compose";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -333,7 +338,10 @@ export function Chat({
           mode,
           context:
             attached?.id ||
-            base.filter((t) => t.answer).at(-1)?.answer?.sources?.[0]?.id,
+            (isFollowUp(trimmed)
+              ? base.filter((t) => t.answer || t.sources?.length).at(-1)?.answer
+                  ?.sources?.[0]?.id || base.at(-1)?.sources?.[0]?.id
+              : undefined),
         }),
         signal: controller.signal,
       });
@@ -344,6 +352,10 @@ export function Chat({
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({ error: d.tryAgain }));
+        if(data.type==="library" && Array.isArray(data.sources)&&data.sources.length){
+          const completed:Turn[]=[...base,{question:trimmed,sources:data.sources}];
+          setTurns(completed);enqueueSave(chatId,base,completed,trimmed);return;
+        }
         if (data.remaining === 0) setRemaining(0);
         const completed: Turn[] = [
           ...base,
@@ -877,9 +889,34 @@ export function Chat({
                     </div>
                   </>
                 )}
+                {!turn.error && !!turn.sources?.length && (
+                  <p className="source-only">
+                    {locale === "ur"
+                      ? "متعلقہ اصل ماخذ درج ہیں۔ خودکار وضاحت کی تصدیق نہیں ہو سکی۔"
+                      : locale === "ar"
+                        ? "هذه مصادر ذات صلة. تعذر التحقق من الشرح."
+                        : "Related passages from the library. I couldn’t verify a generated explanation."}
+                  </p>
+                )}
                 {turn.sources?.map((source) => (
-                  <SourceCard key={source.id} source={source} compact />
+                  <SourceCard
+                    key={source.id}
+                    source={source}
+                    compact={locale === "en" || !!source.ur}
+                  />
                 ))}
+                {!turn.error &&
+                  !!turn.sources?.length &&
+                  index === turns.length - 1 && (
+                    <button
+                      className="text-link"
+                      disabled={busy}
+                      onClick={() => send(turn.question, true)}
+                    >
+                      <RotateCcw size={14} />
+                      {d.regenerate}
+                    </button>
+                  )}
               </div>
             </div>
           ))}

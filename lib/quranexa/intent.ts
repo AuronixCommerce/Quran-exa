@@ -179,3 +179,11 @@ export function searchPlan(question: string) {
   const intention = /\b(?:intentions?|niy+y?at|niyyah)\b|نیت|نيات/i.test(raw);
   return { refs, exact: !!exact, terms: terms.join(" "), hadith, intention };
 }
+
+// Keep explicit attachments across turns. An implicit reference should only
+// travel with a follow-up, never an unrelated new question.
+export function isFollowUp(q: string) {
+  return /\b(?:it|that|these|those|this|more|again|them|above|same|continue|elaborate|simplify|previous|further|iska|iski|isko|iske|uska|uski|usko|mazeed|dobara)\b|^(?:why|how|aur|کیوں|کیسے|مزید)[?؟!. ]*$|(?:اس |اسی |مزید|دوبارہ|پچھل|یہ |اسے|ان کی|اسکی|هذا|هذه|المزيد)/i.test(
+    q.trim(),
+  );
+}
