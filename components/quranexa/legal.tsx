@@ -1,3 +1,4 @@
+import {UrduLegal} from "./legal-ur";
 import Link from "next/link";
 import type { Locale } from "@/lib/quranexa/types";
 
@@ -100,10 +101,11 @@ const terms: Section[] = [
 ];
 
 export function LegalPage({kind,locale}:{kind:"privacy"|"terms";locale:Locale}) {
+  if(locale==="ur")return <UrduLegal kind={kind}/>;
   const isPrivacy=kind==="privacy";
   const sections=isPrivacy?privacy:terms;
   const title=isPrivacy?"Privacy Policy":"Terms of Service";
-  const intro=locale==="ur"?"مکمل قانونی متن انگریزی میں درج ہے۔":locale==="ar"?"النص القانوني الكامل متاح باللغة الإنجليزية أدناه.":"";
+  const intro=locale==="ar"?"النص القانوني الكامل متاح باللغة الإنجليزية أدناه.":"";
   return <article className="prose-panel legal-document" lang="en" dir="ltr">
     <header className="legal-heading">
       <p className="eyebrow">Quran -EXA · Legal &amp; Trust</p>

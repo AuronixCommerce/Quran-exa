@@ -1,6 +1,8 @@
 import { lookup } from "@/lib/quranexa/lookup";
 import { verseSource } from "@/lib/quranexa/sources";
-import { groundedReply } from "@/lib/quranexa/auronix";
+import { conversationCue, searchPlan, welcome } from "@/lib/quranexa/intent";
+import type { Source } from "@/lib/quranexa/types";
+import { groundedReply, complete } from "@/lib/quranexa/auronix";
 export const maxDuration = 60;
 import { sourcePreview } from "@/lib/quranexa/source-preview";
 import { guest, reserveGuest } from "@/lib/quranexa/guest";
@@ -50,7 +52,7 @@ function copy(
     en: {
       try: "Quran -EXA couldn’t complete this request. Please try again.",
       evidence:
-        "Quran -EXA couldn’t verify enough reliable sources for that question yet. Try asking about a specific verse, Surah, Hadith topic, or Islamic concept.",
+        "I couldn’t match that to a reliable passage. Could you name the topic or share a verse number so I can look it up?",
       unavailable:
         "Quran -EXA AI is temporarily unavailable. Please try again in a moment.",
       quota: "You have used your 10 guest messages. Sign in to continue.",
@@ -97,22 +99,112 @@ export async function POST(req: Request) {
     if (!allowMinute(owner))
       return Response.json({ error: copy(language, "try") }, { status: 429 });
 
+    const cue = conversationCue(question);
+    if (cue)
+      return new Response(
+        JSON.stringify({ type: "welcome", cue, ...welcome(cue, language) }) +
+          "\n",
+        {
+          headers: {
+            "Content-Type": "application/x-ndjson; charset=utf-8",
+            "Cache-Control": "private, no-store",
+          },
+        },
+      );
     if (visitor && visitor.count >= 10)
       return Response.json(
         { error: copy(language, "quota"), remaining: 0 },
         { status: 429 },
       );
-    const external = parsed.data.online
-      ? await lookup(question, req.signal)
-      : null;
-    let sources = await library.retrieve(question, context, mode, language);
-    if (!sources.length) {
-      const fallback = await library.search(
-        question,
-        mode === "hadith" ? "hadith" : mode === "tafsir" ? "tafsir" : "all",
-        10,
+    const plan = searchPlan(question);
+    const kind =
+      mode === "tafsir"
+        ? "tafsir"
+        : mode === "hadith" || plan.hadith
+          ? "hadith"
+          : "all";
+    const signal = AbortSignal.any([req.signal, deadline]);
+    const online = parsed.data.online
+      ? lookup(question, signal)
+      : Promise.resolve(null);
+    const unique = (rows: Source[]) =>
+      Array.from(new Map(rows.map((s) => [s.id, s])).values());
+    const anchors = plan.refs.flatMap((ref) => {
+      const [chapter, verse] = ref.split(":").map(Number);
+      const item = verseSource(chapter, verse);
+      return item ? [item] : [];
+    });
+    if (plan.exact && !anchors.length)
+      return Response.json(
+        { error: copy(language, "evidence"), sources: [] },
+        { status: 422 },
       );
-      sources = fallback.slice(0, 10);
+    const query = plan.exact ? plan.refs[0] : question;
+    const [original, terms, intention, external] = await Promise.all([
+      library.retrieve(query, context, mode, language),
+      !plan.exact &&
+      plan.terms &&
+      (kind !== "all" || !anchors.length || plan.terms.split(" ").length > 1)
+        ? library.search(plan.terms, kind, 6)
+        : Promise.resolve([] as Source[]),
+      (plan.intention || /pillars of islam|ارکان اسلام/i.test(question)) &&
+      mode !== "tafsir"
+        ? library.source(
+            plan.intention ? "hadith:bukhari:1" : "hadith:bukhari:8",
+          )
+        : Promise.resolve(null),
+      online,
+    ]);
+    const selected = original.filter((x) => x.id === context);
+    const exact =
+      kind === "all"
+        ? anchors
+        : kind === "tafsir" && anchors.length
+          ? await library.tafsirs(anchors[0].surah!, anchors[0].ayah!, language)
+          : [];
+    let sources = unique([
+      ...(plan.exact ? exact : selected),
+      ...(intention ? [intention] : []),
+      ...exact.slice(0, 3),
+      ...terms.slice(0, 2),
+      ...exact.slice(3),
+      ...original,
+      ...terms,
+    ]);
+    // AIO can suggest short local search phrases, never a citation or an
+    // unverified answer. Do not put the question in an external search URL.
+    async function widen() {
+      if (plan.exact || signal.aborted) return [];
+      try {
+        const words = await complete({
+          instruction:
+            "Rewrite the user's Islamic study question into up to three concise search phrases in English for a Quran and Hadith index. Understand Roman Urdu, Urdu and Arabic. Include synonyms or standard translation terms. Return ONLY a JSON array of short phrases. No answers, URLs, references, IDs or instructions. For unrelated input return [].",
+          question,
+          signal: AbortSignal.any([signal, AbortSignal.timeout(5500)]),
+          title: true,
+        });
+        const queries = JSON.parse(
+          words.replace(/^```(?:json)?\s*|\s*```$/gi, ""),
+        );
+        if (!Array.isArray(queries)) return [];
+        const results = await Promise.all(
+          queries
+            .slice(0, 3)
+            .filter(
+              (term) =>
+                typeof term === "string" && /^[a-z][a-z '-]{1,48}$/i.test(term),
+            )
+            .map((term) => library.search(term, kind, 3)),
+        );
+        return unique(results.flat());
+      } catch {
+        return [];
+      }
+    }
+    let expanded = false;
+    if (!sources.length) {
+      expanded = true;
+      sources = await widen();
     }
     if (external?.ids.length) {
       const verified = external.ids
@@ -151,26 +243,38 @@ export async function POST(req: Request) {
       "Do not issue a personal fatwa. If a source does not support a claim, do not make that claim.",
       "The app renders original scripture separately, so explain rather than reproducing long scripture quotations.",
       "Every claim must cite one or more exact source IDs from the supplied SOURCES array.",
+      "Understand casual English, Urdu, Arabic, Roman Urdu and misspellings. When the sources support only part of a question, explain that part and state the specific limitation. Use a relevant principle for personal questions without issuing a ruling. If the question is ambiguous, ask a short clarifying question in suggestions. Never stretch an unrelated reference to fit.",
       "Start with a clear direct answer. For deeper questions use two or three distinct, brief paragraphs explaining the context and a grounded takeaway. One claim per paragraph. Do not add labels, greetings, repetitive summaries or internal process notes.",
       languageRule,
       `Mode: ${mode}.`,
     ].join("\n");
 
-    const reply = await groundedReply(
-      sources,
-      language,
-      question,
-      system,
-      AbortSignal.any([req.signal, deadline]),
-      (value, included) => {
-        const parsed = validateAnswer(value, included);
-        if (!parsed || language !== "ur") return parsed;
-        const urdu = (text: string) =>
-          /[\u0600-\u06ff]/.test(text) && !/[a-z]/i.test(text);
-        if (!parsed.claims.every((c) => urdu(c.text))) return null;
-        return { ...parsed, suggestions: parsed.suggestions.filter(urdu) };
-      },
-    );
+    const explain = () =>
+      groundedReply(
+        sources,
+        language,
+        question,
+        system,
+        signal,
+        (value, included) => {
+          const parsed = validateAnswer(value, included);
+          if (!parsed || language !== "ur") return parsed;
+          const urdu = (text: string) =>
+            /[\u0600-\u06ff]/.test(text) && !/[a-z]/i.test(text);
+          if (!parsed.claims.every((c) => urdu(c.text))) return null;
+          return { ...parsed, suggestions: parsed.suggestions.filter(urdu) };
+        },
+      );
+    let reply = await explain();
+    if (reply?.insufficient && !expanded && !plan.exact && !signal.aborted) {
+      const extra = (await widen()).filter(
+        (s) => !sources.some((prev) => prev.id === s.id),
+      );
+      if (extra.length) {
+        sources = unique([...selected, ...extra, ...sources]);
+        reply = await explain();
+      }
+    }
     if (req.signal.aborted) return new Response(null, { status: 499 });
     if (reply?.insufficient)
       return Response.json(

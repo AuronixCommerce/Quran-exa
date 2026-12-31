@@ -331,9 +331,13 @@ export function Reader({
         <h1 lang="ar" dir="rtl" translate="no">
           {surah.name}
         </h1>
-        <h2>{locale === "en" ? surah.transliteration : surah.name}</h2>
+        {locale === "en" && <h2>{surah.transliteration}</h2>}
         <p>
-          {locale === "en" ? surah.translation : surah.name} <span>·</span>{" "}
+          {locale === "en" && (
+            <>
+              {surah.translation} <span>·</span>{" "}
+            </>
+          )}
           {surah.total_verses} {d.ayahs} <span>·</span>{" "}
           {locale === "en"
             ? surah.type === "meccan"
@@ -372,7 +376,15 @@ export function Reader({
         </button>
         <button
           className="icon-button"
-          aria-label={playing ? "Pause" : "Play"}
+          aria-label={
+            locale === "ur"
+              ? playing
+                ? "تلاوت روکیں"
+                : "تلاوت سنیں"
+              : playing
+                ? "Pause"
+                : "Play"
+          }
           onClick={stopOrResume}
         >
           {playing ? <Pause size={17} /> : <Play size={17} />}
@@ -402,7 +414,7 @@ export function Reader({
             : locale === "ur"
               ? "آیت بہ آیت تلاوت"
               : "Ayah-by-ayah recitation"}{" "}
-          · Mishary Rashid Alafasy
+          · {locale === "ur" ? "مشاری راشد العفاسی" : "Mishary Rashid Alafasy"}
         </span>
       </div>
       <div className="reader-toolbar">

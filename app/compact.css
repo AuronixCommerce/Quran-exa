@@ -612,3 +612,56 @@ body .typing-small .mobile-dock {
     transform: rotate(90deg);
   }
 }
+
+/* Logical direction for portalled controls. */
+html:lang(ur) [data-slot="dialog-content"],
+html:lang(ur) [data-slot="sheet-content"],
+html:lang(ur) [data-slot="select-content"] {
+  direction: rtl;
+  text-align: right;
+}
+html:lang(ur) [data-slot="dialog-title"],
+html:lang(ur) [data-slot="sheet-title"] {
+  padding-inline-end: 32px;
+  text-align: right;
+}
+html:lang(ur) [data-slot="dialog-close"],
+html:lang(ur) [data-slot="sheet-content"] > button.absolute {
+  right: auto;
+  left: 14px;
+}
+body .legal-document:lang(ur) :is(h1, h2, p, li, a) {
+  font-family: var(--display);
+  letter-spacing: normal;
+  line-height: 2;
+  overflow-wrap: anywhere;
+}
+body .chat-main .chat-turn .assistant-label:lang(ur) {
+  letter-spacing: 0;
+}
+body .reader-heading h1[lang="ar"] {
+  font-family: var(--arabic-font, "Geeza Pro"), serif;
+  font-weight: 400;
+}
+body .message-scroll .chat-turn .answer-claim p:lang(ur) {
+  font-family: var(--arabic-ui, "Segoe UI"), sans-serif;
+}
+body .chat-main .message-scroll:focus-visible {
+  outline-offset: -3px;
+}
+@media (max-width: 440px) {
+  body .message-scroll .prompt-grid button {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  body .message-scroll .prompt-grid button svg:first-child {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  body .site-header .header-actions .icon-button,
+  body .site-header .header-actions .account-button {
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+  }
+}

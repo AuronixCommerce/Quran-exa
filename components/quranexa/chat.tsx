@@ -1,5 +1,6 @@
 "use client";
 
+import { conversationCue, welcome, type Cue } from "@/lib/quranexa/intent";
 import { takeQuestion } from "@/lib/quranexa/compose";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -56,6 +57,7 @@ type Answer = {
 };
 
 type Turn = {
+  cue?: Cue;
   question: string;
   answer?: Answer;
   error?: string;
@@ -169,11 +171,14 @@ export function Chat({
       turns.length
     )
       return;
+    if (queued.current || question.trim()) return;
     const recent = chats.find(
-      (c) => c.value.turns?.at(-1)?.answer?.language === locale,
+      (c) =>
+        c.value.turns?.at(-1)?.cue ||
+        c.value.turns?.at(-1)?.answer?.language === locale,
     );
     if (recent) {
-      setTurns(recent.value.turns || []);
+      setTurns(restoreTurns(recent.value.turns));
       setId(recent.id);
       setAttached(recent.value.context || null);
     }
@@ -245,7 +250,7 @@ export function Chat({
     const previous = items.find((x) => x.id === chatId)?.value;
     const first = base.length === 0;
     const title = first
-      ? locale === "ur"
+      ? locale === "ur" || completed[0]?.cue
         ? q.slice(0, 65)
         : await makeTitle(q)
       : previous?.title || base[0]?.question?.slice(0, 65) || q.slice(0, 65);
@@ -277,6 +282,19 @@ export function Chat({
       toast(d.loading);
       return;
     }
+    const cue = conversationCue(trimmed);
+    if (cue) {
+      restored.current = true;
+      follow.current = true;
+      const chatId = id || "chat:" + crypto.randomUUID();
+      const base = regenerate ? turns.slice(0, -1) : turns;
+      const completed = [...base, { question: trimmed, cue }];
+      setId(chatId);
+      setQuestion("");
+      setTurns(completed);
+      enqueueSave(chatId, base, completed, trimmed);
+      return;
+    }
     if (!signedIn && remaining === 0) {
       toast(d.quotaReached);
       return;
@@ -284,6 +302,7 @@ export function Chat({
 
     follow.current = true;
     setAnimated(true);
+    restored.current = true;
     const chatId = id || `chat:${crypto.randomUUID()}`;
     setId(chatId);
     const base = regenerate ? turns.slice(0, -1) : turns;
@@ -293,6 +312,11 @@ export function Chat({
 
     const controller = new AbortController();
     abort.current = controller;
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 55000);
 
     try {
       const token = user ? await user.getIdToken() : "";
@@ -307,7 +331,9 @@ export function Chat({
           online,
           language: prefs.aiLanguage,
           mode,
-          context: attached?.id || turns.at(-1)?.answer?.sources?.[0]?.id,
+          context:
+            attached?.id ||
+            base.filter((t) => t.answer).at(-1)?.answer?.sources?.[0]?.id,
         }),
         signal: controller.signal,
       });
@@ -323,7 +349,10 @@ export function Chat({
           ...base,
           {
             question: trimmed,
-            error: data.error || d.tryAgain,
+            error:
+              locale === "ur" && /[a-z]/i.test(data.error || "")
+                ? d.tryAgain
+                : data.error || d.tryAgain,
             sources: data.sources,
           },
         ];
@@ -392,7 +421,7 @@ export function Chat({
       setTurns(completed);
       enqueueSave(chatId, base, completed, trimmed);
     } catch (error) {
-      if ((error as Error).name === "AbortError") {
+      if (!timedOut && (error as Error).name === "AbortError") {
         setTurns(base);
         setQuestion(trimmed);
       } else {
@@ -404,6 +433,7 @@ export function Chat({
         enqueueSave(chatId, base, failed, trimmed);
       }
     } finally {
+      window.clearTimeout(timeout);
       setBusy(false);
     }
   }
@@ -437,6 +467,7 @@ export function Chat({
     if (busy) return;
     restored.current = true;
     follow.current = true;
+    queued.current = "";
     setTurns([]);
     setId("");
     setQuestion("");
@@ -447,13 +478,20 @@ export function Chat({
 
   function loadChat(chat: any) {
     if (busy) return;
+    queued.current = "";
     setAnimated(false);
-    setTurns(chat.value.turns || []);
+    setTurns(restoreTurns(chat.value.turns));
     setId(chat.id);
     setAttached(chat.value.context || null);
     follow.current = true;
   }
 
+  function restoreTurns(stored: Turn[] = []) {
+    return stored.map((t) => {
+      const cue = t.error ? conversationCue(t.question) : null;
+      return cue ? { question: t.question, cue } : t;
+    });
+  }
   const webLabel =
     locale === "ur"
       ? "قرآن کی آن لائن تلاش"
@@ -614,8 +652,32 @@ export function Chat({
               <div className="assistant-message">
                 <div className="assistant-label">
                   <span aria-hidden="true" className="exa-ai" />{" "}
-                  <bdi>{d.brand}</bdi> <small>{d.explanation}</small>
+                  <bdi>{d.brand}</bdi>{" "}
+                  {!turn.cue && !turn.error && turn.answer && (
+                    <small>{d.explanation}</small>
+                  )}
                 </div>
+                {turn.cue && (
+                  <div className="answer-claim" role="status">
+                    <p>{welcome(turn.cue, locale).text}</p>
+                    {index === turns.length - 1 && turn.cue !== "thanks" && (
+                      <div className="followups">
+                        {welcome(turn.cue, locale).examples.map((prompt) => (
+                          <button
+                            key={prompt}
+                            onClick={() => {
+                              setMode("ask");
+                              setQuestion(prompt);
+                              composer.current?.focus();
+                            }}
+                          >
+                            {prompt}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {turn.error && (
                   <div className="notice">
                     {turn.error}{" "}
@@ -870,7 +932,7 @@ export function Chat({
             maxLength={1800}
             minLength={2}
             rows={1}
-            dir="auto"
+            dir={question ? "auto" : locale === "en" ? "ltr" : "rtl"}
             value={question}
             onChange={(event) => {
               queued.current = "";

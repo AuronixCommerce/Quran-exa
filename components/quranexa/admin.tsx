@@ -12,6 +12,7 @@ import {
   History,
   ShieldCheck,
 } from "lucide-react";
+import { useQ } from "./context";
 import { toast } from "sonner";
 
 const tabs = [
@@ -65,7 +66,107 @@ type View = {
 };
 const format = (value?: number | string) =>
   value ? new Date(value).toLocaleString() : "—";
+const urdu: Record<string, string> = {
+  Overview: "جائزہ",
+  "AI feedback": "جوابات پر رائے",
+  "Source review": "ماخذ کا جائزہ",
+  "Reader accounts": "قارئین کے کھاتے",
+  "Earlier accounts": "پرانے کھاتے",
+  Library: "کتب خانہ",
+  Activity: "سرگرمی",
+  "Quran -EXA · Administration": "قرآن ایکسا · انتظامیہ",
+  "Checking access…": "رسائی کی جانچ ہو رہی ہے…",
+  "Setup required": "ترتیب درکار ہے",
+  "Verify your identity": "اپنی شناخت کی تصدیق کریں",
+  "Sign in with Auronix": "اورونکس کے ذریعے داخل ہوں",
+  "Commerce administrator authentication needs server configuration.":
+    "منتظم کے داخلے کے لیے سرور کی ترتیب درکار ہے۔",
+  "Security code": "حفاظتی رمز",
+  "Commerce email": "کامرس کی ای میل",
+  Password: "پاس ورڈ",
+  Verify: "تصدیق کریں",
+  Continue: "جاری رکھیں",
+  "Back to sign in": "داخلے پر واپس جائیں",
+  Administration: "انتظامیہ",
+  "Sign out": "باہر نکلیں",
+  Refresh: "تازہ کریں",
+  "Loading records…": "ریکارڈ حاصل کیے جا رہے ہیں…",
+  "Open reports": "زیر غور شکایات",
+  "Pending corrections": "زیر التوا اصلاحات",
+  "Counts reflect the latest 30 entries in each queue.":
+    "ہر فہرست کی تازہ ترین تیس اندراجات شمار کی گئی ہیں۔",
+  Connections: "روابط",
+  "Earlier reader directory": "قارئین کی سابقہ فہرست",
+  "Realtime Database": "ریئل ٹائم ڈیٹابیس",
+  "Optional Firestore audit copy": "فائر اسٹور میں جانچ کی اختیاری نقل",
+  Connected: "منسلک",
+  Unavailable: "دستیاب نہیں",
+  "Google sign-in and branding": "گوگل کے ذریعے داخلہ اور شناخت",
+  "Download logo": "لوگو حاصل کریں",
+  "Google branding": "گوگل پر شناخت",
+  "Firebase sign-in": "فائر بیس میں داخلہ",
+  "Recent activity": "حالیہ سرگرمی",
+  "Propose a correction": "اصلاح تجویز کریں",
+  "Suggested correction": "مجوزہ اصلاح",
+  "Source ID": "ماخذ کا شناختی نمبر",
+  "Evidence URL": "ثبوت کا ربط",
+  "Submit for review": "جائزے کے لیے بھیجیں",
+  "Manage accounts in Firebase": "فائر بیس میں کھاتوں کا انتظام",
+  "Filter loaded records": "موجودہ ریکارڈ چھانٹیں",
+  "Filter this page": "اس صفحے پر تلاش کریں",
+  "No matching records.": "کوئی ریکارڈ نہیں ملا۔",
+  Disabled: "غیر فعال",
+  Verified: "تصدیق شدہ",
+  Unverified: "غیر مصدقہ",
+  Joined: "شمولیت",
+  "Last sign-in": "آخری داخلہ",
+  "View evidence ↗": "ثبوت دیکھیں ↗",
+  "Review note": "جائزے کا نوٹ",
+  Status: "کیفیت",
+  "Save decision": "فیصلہ محفوظ کریں",
+  Previous: "پچھلا",
+  "Next page": "اگلا صفحہ",
+  investigating: "زیر تحقیق",
+  resolved: "حل شدہ",
+  new: "نیا",
+  reviewed: "جائزہ مکمل",
+  rejected: "مسترد",
+  pending: "زیر التوا",
+  report: "شکایت",
+  helpful: "مفید",
+  citation: "حوالہ",
+  explanation: "وضاحت",
+  translation: "ترجمہ",
+  other: "دیگر",
+  "This service is unavailable. Check its Firebase configuration and try again.":
+    "خدمت دستیاب نہیں۔ فائر بیس کی ترتیبات دیکھ کر دوبارہ کوشش کریں۔",
+  "Could not end this session. Retry sign out.":
+    "نشست ختم نہیں ہوئی۔ دوبارہ کوشش کریں۔",
+  "Too many attempts. Try again later.":
+    "بہت زیادہ کوششیں ہو چکی ہیں۔ بعد میں کوشش کریں۔",
+  "Access denied. Check your Commerce administrator account or code.":
+    "رسائی نہیں ملی۔ منتظم کا کھاتا یا حفاظتی رمز دیکھیں۔",
+  "Connection interrupted. Please retry.":
+    "رابطہ منقطع ہو گیا۔ دوبارہ کوشش کریں۔",
+  "A different administrator must review a pending proposal. Check the current status.":
+    "زیر التوا تجویز کا جائزہ کوئی دوسرا منتظم لے گا۔ موجودہ کیفیت دیکھیں۔",
+  "Check the source ID, evidence URL and fields. Nothing was saved.":
+    "ماخذ، ثبوت کا ربط اور معلومات جانچیں۔ کچھ محفوظ نہیں ہوا۔",
+  Saved: "محفوظ ہو گیا",
+  "The change was saved, but the activity log was unavailable.":
+    "تبدیلی محفوظ ہو گئی۔ سرگرمی کا ریکارڈ دستیاب نہیں تھا۔",
+  "Check the queue before retrying.": "دوبارہ کوشش سے پہلے فہرست دیکھیں۔",
+  "Use Quran -EXA as the app name. Google reviews branding before displaying the name and logo. The account chooser is managed by Google.":
+    "ایپ کا نام قرآن ایکسا رکھیں۔ نام اور لوگو دکھانے سے پہلے گوگل ان کا جائزہ لیتا ہے۔ کھاتا منتخب کرنے کا صفحہ گوگل کے اختیار میں ہے۔",
+  "A second administrator must review. Reviews never modify published scripture.":
+    "دوسرے منتظم کا جائزہ ضروری ہے۔ اس سے شائع شدہ اصل متن تبدیل نہیں ہوتا۔",
+  "Readers who have synced with Quran -EXA. Details reflect the last successful sync.":
+    "قرآن ایکسا سے منسلک قارئین کی تفصیل آخری کامیاب ہم آہنگی کے مطابق ہے۔",
+};
 export function Admin() {
+  const { locale } = useQ();
+  const tr = (key = "") =>
+    locale === "ur" && Object.hasOwn(urdu, key) ? urdu[key] : key;
   const [section, setSection] = useState<Section>("overview"),
     [state, setState] = useState<
       "loading" | "login" | "verify" | "ready" | "setup"
@@ -106,7 +207,9 @@ export function Admin() {
     } catch {
       if (id === version.current) {
         setError(
-          "This service is unavailable. Check its Firebase configuration and try again.",
+          tr(
+            "This service is unavailable. Check its Firebase configuration and try again.",
+          ),
         );
         setState("ready");
       }
@@ -140,10 +243,12 @@ export function Admin() {
       if (!r.ok) {
         setError(
           !e
-            ? "Could not end this session. Retry sign out."
+            ? tr("Could not end this session. Retry sign out.")
             : r.status === 429
-              ? "Too many attempts. Try again later."
-              : "Access denied. Check your Commerce administrator account or code.",
+              ? tr("Too many attempts. Try again later.")
+              : tr(
+                  "Access denied. Check your Commerce administrator account or code.",
+                ),
         );
         return;
       }
@@ -157,7 +262,7 @@ export function Admin() {
       }
       await load();
     } catch {
-      setError("Connection interrupted. Please retry.");
+      setError(tr("Connection interrupted. Please retry."));
     } finally {
       setBusy(false);
     }
@@ -181,20 +286,24 @@ export function Admin() {
       if (!r.ok) {
         toast.error(
           r.status === 409
-            ? "A different administrator must review a pending proposal. Check the current status."
-            : "Check the source ID, evidence URL and fields. Nothing was saved.",
+            ? tr(
+                "A different administrator must review a pending proposal. Check the current status.",
+              )
+            : tr(
+                "Check the source ID, evidence URL and fields. Nothing was saved.",
+              ),
         );
         return;
       }
       form.reset();
-      toast.success("Saved");
+      toast.success(tr("Saved"));
       if (!(await r.json()).audited)
         toast.warning(
-          "The change was saved, but the activity log was unavailable.",
+          tr("The change was saved, but the activity log was unavailable."),
         );
       await load(section);
     } catch {
-      toast.error("Check the queue before retrying.");
+      toast.error(tr("Check the queue before retrying."));
     } finally {
       setBusy(false);
     }
@@ -203,25 +312,27 @@ export function Admin() {
     return (
       <section className="staff-gate">
         <span className="seal" />
-        <p className="eyebrow">Quran -EXA · Administration</p>
+        <p className="eyebrow">{tr("Quran -EXA · Administration")}</p>
         <h1>
           {state === "loading"
-            ? "Checking access…"
+            ? tr("Checking access…")
             : state === "setup"
-              ? "Setup required"
+              ? tr("Setup required")
               : state === "verify"
-                ? "Verify your identity"
-                : "Sign in with Auronix"}
+                ? tr("Verify your identity")
+                : tr("Sign in with Auronix")}
         </h1>
         {state === "setup" ? (
           <p>
-            Commerce administrator authentication needs server configuration.
+            {tr(
+              "Commerce administrator authentication needs server configuration.",
+            )}
           </p>
         ) : state === "loading" ? null : (
           <form key={state} onSubmit={session}>
             {state === "verify" ? (
               <label>
-                Security code
+                {tr("Security code")}
                 <input
                   name="code"
                   inputMode="numeric"
@@ -233,7 +344,7 @@ export function Admin() {
             ) : (
               <>
                 <label>
-                  Commerce email
+                  {tr("Commerce email")}
                   <input
                     name="email"
                     type="email"
@@ -242,7 +353,7 @@ export function Admin() {
                   />
                 </label>
                 <label>
-                  Password
+                  {tr("Password")}
                   <input
                     type="password"
                     autoComplete="current-password"
@@ -253,12 +364,12 @@ export function Admin() {
               </>
             )}
             <button className="button" disabled={busy}>
-              {state === "verify" ? "Verify" : "Continue"}{" "}
+              {state === "verify" ? tr("Verify") : tr("Continue")}{" "}
               <ArrowRight size={16} />
             </button>
             {state === "verify" && (
               <button type="button" onClick={() => setState("login")}>
-                Back to sign in
+                {tr("Back to sign in")}
               </button>
             )}
           </form>
@@ -274,7 +385,7 @@ export function Admin() {
     <div className="staff">
       <aside>
         <p className="eyebrow">
-          <ShieldCheck size={18} /> Administration
+          <ShieldCheck size={18} /> {tr("Administration")}
         </p>
         <nav>
           {tabs.map(([id, label, Icon]) => (
@@ -284,112 +395,119 @@ export function Admin() {
               onClick={() => load(id)}
             >
               <Icon size={17} />
-              {label}
+              {tr(label)}
             </button>
           ))}
         </nav>
         <button onClick={() => session()}>
-          <LogOut size={17} /> Sign out
+          <LogOut size={17} /> {tr("Sign out")}
         </button>
       </aside>
       <section aria-busy={busy}>
         <div className="staff-line">
-          <h1>{tabs.find((t) => t[0] === section)?.[1]}</h1>
+          <h1>{tr(tabs.find((t) => t[0] === section)?.[1])}</h1>
           <button
             onClick={() => load(section, stack)}
             disabled={busy}
-            aria-label="Refresh"
+            aria-label={tr("Refresh")}
           >
             <RefreshCw size={18} />
           </button>
         </div>
         {error && <p role="alert">{error}</p>}
-        {busy && !model && <p>Loading records…</p>}
+        {busy && !model && <p>{tr("Loading records…")}</p>}
         {model && (
           <>
             {section === "overview" && (
               <>
                 <div className="staff-stats">
                   <article>
-                    <strong>{model.reports ?? "—"}</strong>Open reports
+                    <strong>{model.reports ?? "—"}</strong>
+                    {tr("Open reports")}
                   </article>
                   <article>
-                    <strong>{model.pending ?? "—"}</strong>Pending corrections
+                    <strong>{model.pending ?? "—"}</strong>
+                    {tr("Pending corrections")}
                   </article>
                 </div>
                 <small>
-                  Counts reflect the latest 30 entries in each queue.
+                  {tr("Counts reflect the latest 30 entries in each queue.")}
                 </small>
-                <h2>Connections</h2>
+                <h2>{tr("Connections")}</h2>
                 {[
-                  ["Earlier reader directory", model.auth],
-                  ["Realtime Database", model.rtdb],
-                  ["Optional Firestore audit copy", model.firestore],
+                  [tr("Earlier reader directory"), model.auth],
+                  [tr("Realtime Database"), model.rtdb],
+                  [tr("Optional Firestore audit copy"), model.firestore],
                 ].map(([name, ok]) => (
                   <div key={String(name)} className="staff-line">
-                    <span>{name}</span>
-                    <b>{ok ? "Connected" : "Unavailable"}</b>
+                    <span>{tr(String(name))}</span>
+                    <b>{ok ? tr("Connected") : tr("Unavailable")}</b>
                   </div>
                 ))}
                 <details>
-                  <summary>Google sign-in and branding</summary>
+                  <summary>{tr("Google sign-in and branding")}</summary>
                   <p>
-                    Use Quran -EXA as the app name. Google reviews branding
-                    before displaying the name and logo. The account chooser is
-                    managed by Google.
+                    {tr(
+                      "Use Quran -EXA as the app name. Google reviews branding before displaying the name and logo. The account chooser is managed by Google.",
+                    )}
                   </p>
                   <div className="staff-links">
                     <a href="/brand/google-logo.png" download="Quran-EXA.png">
-                      Download logo
+                      {tr("Download logo")}
                     </a>
                     <a
                       href="https://console.cloud.google.com/auth/branding?project=quran-exa-auronix"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Google branding
+                      {tr("Google branding")}
                     </a>
                     <a
                       href="https://console.firebase.google.com/project/quran-exa-auronix/authentication/providers"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Firebase sign-in
+                      {tr("Firebase sign-in")}
                     </a>
                   </div>
                 </details>
-                <h2>Recent activity</h2>
+                <h2>{tr("Recent activity")}</h2>
               </>
             )}
             {section === "library" && (
               <>
                 <p>
-                  114 Surahs · 6,236 verses · {model.editions} Tafsir editions
+                  {locale === "ur"
+                    ? "۱۱۴ سورتیں · ۶۲۳۶ آیات · تفاسیر کی تعداد "
+                    : "114 Surahs · 6,236 verses · "}
+                  {model.editions}
+                  {locale !== "ur" && " Tafsir editions"}
                 </p>
                 {model.collections?.map((c) => (
                   <article key={c.name}>
-                    {c.name} · {c.books} books
+                    {c.name} · {c.books} {locale === "ur" ? "کتابیں" : "books"}
                   </article>
                 ))}
                 <button className="button" onClick={() => load("corrections")}>
-                  Propose a correction
+                  {tr("Propose a correction")}
                 </button>
               </>
             )}
             {section === "corrections" && (
               <details>
-                <summary>Propose a correction</summary>
+                <summary>{tr("Propose a correction")}</summary>
                 <p>
-                  A second administrator must review. Reviews never modify
-                  published scripture.
+                  {tr(
+                    "A second administrator must review. Reviews never modify published scripture.",
+                  )}
                 </p>
                 <form onSubmit={(e) => apply(e)}>
                   <label>
-                    Source ID
+                    {tr("Source ID")}
                     <input name="sourceId" required placeholder="quran:2:45" />
                   </label>
                   <label>
-                    Suggested correction
+                    {tr("Suggested correction")}
                     <textarea
                       required
                       name="correction"
@@ -398,7 +516,7 @@ export function Admin() {
                     />
                   </label>
                   <label>
-                    Evidence URL
+                    {tr("Evidence URL")}
                     <input
                       required
                       name="evidence"
@@ -407,7 +525,7 @@ export function Admin() {
                     />
                   </label>
                   <button className="button" disabled={busy}>
-                    Submit for review
+                    {tr("Submit for review")}
                   </button>
                 </form>
               </details>
@@ -415,8 +533,9 @@ export function Admin() {
             {section === "readers" && (
               <>
                 <p>
-                  Readers who have synced with Quran -EXA. Details reflect the
-                  last successful sync.
+                  {tr(
+                    "Readers who have synced with Quran -EXA. Details reflect the last successful sync.",
+                  )}
                 </p>
                 <div className="staff-links">
                   <a
@@ -424,21 +543,21 @@ export function Admin() {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Manage accounts in Firebase
+                    {tr("Manage accounts in Firebase")}
                   </a>
                 </div>
               </>
             )}
             {section !== "library" && section !== "overview" && (
               <input
-                aria-label="Filter loaded records"
-                placeholder="Filter this page"
+                aria-label={tr("Filter loaded records")}
+                placeholder={tr("Filter this page")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             )}
             {model.items && !rows.length && (
-              <p className="staff-empty">No matching records.</p>
+              <p className="staff-empty">{tr("No matching records.")}</p>
             )}
             {rows.map((r) => (
               <article key={r.id}>
@@ -448,20 +567,21 @@ export function Admin() {
                     <p>
                       {r.email} ·{" "}
                       {r.disabled
-                        ? "Disabled"
+                        ? tr("Disabled")
                         : r.verified
-                          ? "Verified"
-                          : "Unverified"}
+                          ? tr("Verified")
+                          : tr("Unverified")}
                     </p>
                     <small>
-                      Joined {format(r.created)} · Last sign-in {format(r.last)}
+                      {tr("Joined")} {format(r.created)} · {tr("Last sign-in")}{" "}
+                      {format(r.last)}
                     </small>
                   </>
                 ) : r.data ? (
                   <>
                     <strong>
-                      {r.data.sourceId || r.data.reason || r.data.type} ·{" "}
-                      {r.status}
+                      {r.data.sourceId || tr(r.data.reason || r.data.type)} ·{" "}
+                      {tr(r.status)}
                     </strong>
                     <p>{r.data.details}</p>
                     <p>{r.data.correction || r.data.answer}</p>
@@ -475,7 +595,7 @@ export function Admin() {
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          View evidence ↗
+                          {tr("View evidence ↗")}
                         </a>
                       </p>
                     )}
@@ -484,11 +604,11 @@ export function Admin() {
                       (r.status === "pending" && r.owner !== model.actor)) && (
                       <form onSubmit={(e) => apply(e, r.id)}>
                         <label>
-                          Review note
+                          {tr("Review note")}
                           <input name="note" maxLength={1000} />
                         </label>
                         <label>
-                          Status
+                          {tr("Status")}
                           <select name="status">
                             {(section === "feedback"
                               ? ["investigating", "resolved", "new"]
@@ -496,12 +616,14 @@ export function Admin() {
                             )
                               .filter((x) => x !== r.status)
                               .map((s) => (
-                                <option key={s}>{s}</option>
+                                <option key={s} value={s}>
+                                  {tr(s)}
+                                </option>
                               ))}
                           </select>
                         </label>
                         <button className="button" disabled={busy}>
-                          Save decision
+                          {tr("Save decision")}
                         </button>
                       </form>
                     )}
@@ -520,14 +642,14 @@ export function Admin() {
             <div className="staff-line">
               {stack.length > 1 && (
                 <button onClick={() => load(section, stack.slice(0, -1))}>
-                  Previous
+                  {tr("Previous")}
                 </button>
               )}
               {model.cursor && (
                 <button
                   onClick={() => load(section, [...stack, model.cursor!])}
                 >
-                  Next page <ArrowRight size={14} />
+                  {tr("Next page")} <ArrowRight size={14} />
                 </button>
               )}
             </div>

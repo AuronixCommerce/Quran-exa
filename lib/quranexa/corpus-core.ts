@@ -19,7 +19,7 @@ async function tafsirs(s:number,a:number,language?:string){const candidates=tafs
 async function search(query:string,kind='all',limit=60):Promise<Source[]>{
  const exact=query.trim().match(/^(?:sahih\s+)?(bukhari|muslim|abudawud|tirmidhi|nasai|ibnmajah)[\s:#]+(\d+(?:\.\d+)?)$/i);if(exact){const s=await source(`hadith:${exact[1].toLowerCase()}:${exact[2]}`);return s?[s]:[];}
  const local=kind==='tafsir'?[]:searchSources(query,Math.max(limit,100)).filter(s=>kind==='all'||s.kind===kind);
- if(kind==='quran'||kind==='dua'||kind==='hadith')return local.slice(0,limit);
+ if(kind==='quran'||kind==='dua')return local.slice(0,limit);
  const tokens=[...new Set(normalize(query).match(/[^\W_]{2,}|[\u0600-\u06ff]{2,}/gu)||[])].filter(x=>!['the','and','what','does','about','explain','find','hadith','quran','میں','کے','کی','عن','من','في','قال','الله'].includes(x)).slice(0,8);
  if(!tokens.length)return local.slice(0,limit);
  const buckets=[...new Set(tokens.map(t=>[...t].reduce((n,c)=>n+c.charCodeAt(0),0)%256))];const loaded=await Promise.all(buckets.map(n=>reader<Record<string,number[]>>(`search/${n}.json`)));const scores=new Map<number,number>();for(const token of tokens){const idx=buckets.indexOf([...token].reduce((n,c)=>n+c.charCodeAt(0),0)%256);for(const id of loaded[idx]?.[token]||[])scores.set(id,(scores.get(id)||0)+1);}

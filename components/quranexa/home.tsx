@@ -135,7 +135,7 @@ export function Home({
               {copy.ask}
             </button>
           </div>
-          {latest && <small dir="auto">{latest.value.title}</small>}
+          {latest && <small dir="auto">{latest.value.surah?sourceLabel(latest.value,locale):latest.value.title}</small>}
         </div>
       </section>
       <section className="study-desk">
