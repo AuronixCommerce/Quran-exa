@@ -1,5 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { usePins } from "./quick-shelf";
+import { Picker, numbers } from "./picker";
+import { Pin, PinOff, ChevronLeft, ChevronRight } from "lucide-react";
 import { Practice } from "./practice";
 import { useWords } from "./journey";
 import juzIndex from "@/data/juz.json";
@@ -11,8 +14,6 @@ import {
   ArrowRight,
   Pause,
   Play,
-  SkipBack,
-  SkipForward,
   Volume2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,7 +27,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useQ } from "./context";
-import { Choice, PageHead } from "./controls";
+import { Choice } from "./controls";
 import { SourceCard } from "./passages";
 import { Surah, Source } from "@/lib/quranexa/types";
 function searchKey(s: string) {
@@ -45,12 +46,27 @@ export function QuranIndex({ index }: { index: Omit<Surah, "verses">[] }) {
   const { locale, d } = useQ();
   const [search, setSearch] = useState(""),
     [section, setSection] = useState("surahs");
+  const { pins, toggle } = usePins(),
+    t = useWords();
+  const [group, setGroup] = useState("all");
+  const groups = [
+    ["all", d.all],
+    ["meccan", t("Meccan", "مکی", "مكية")],
+    ["medinan", t("Medinan", "مدنی", "مدنية")],
+    ["pins", t("Pinned", "پن کی گئی", "مثبتة")],
+  ];
   const key = searchKey(search);
-  const filtered = index.filter((s) =>
-    [s.id, s.name, s.transliteration, s.translation].some((v) =>
-      searchKey(String(v)).includes(key),
-    ),
-  );
+  const filtered = index
+    .filter(
+      (s) =>
+        group === "all" ||
+        (group === "pins" ? pins.includes(s.id) : s.type === group),
+    )
+    .filter((s) =>
+      [s.id, s.name, s.transliteration, s.translation].some((v) =>
+        searchKey(String(v)).includes(key),
+      ),
+    );
   const juzMatches = juzIndex.filter((j) =>
     [j.id, j.name, j.arabic, d.juz + " " + j.id].some((v) =>
       searchKey(String(v)).includes(key),
@@ -66,15 +82,21 @@ export function QuranIndex({ index }: { index: Omit<Surah, "verses">[] }) {
       : d.findSurah;
   return (
     <>
-      <PageHead eyebrow={d.reader} title={d.quran} description={d.fullQuran} />
-      <div className="input-wrap">
-        <Search size={19} />
-        <input
-          aria-label={hint}
-          placeholder={hint}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <div className="quran-catalog">
+        <div className="vault-head">
+          <p>{d.reader}</p>
+          <h1>{d.quran}</h1>
+          <p>{d.fullQuran}</p>
+        </div>
+        <div className="input-wrap">
+          <Search size={19} />
+          <input
+            aria-label={hint}
+            placeholder={hint}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
       </div>
       <Tabs
         value={section}
@@ -89,6 +111,23 @@ export function QuranIndex({ index }: { index: Omit<Surah, "verses">[] }) {
           <TabsTrigger value="juz">{d.juz}</TabsTrigger>
         </TabsList>
       </Tabs>
+      {section === "surahs" && (
+        <div className="catalog-filters vault-links">
+          {groups.map(([id, title]) => (
+            <button
+              key={id}
+              aria-pressed={group === id}
+              onClick={() => setGroup(id)}
+            >
+              {id === "pins" && <Pin size={14} />}
+              {title}
+              {group === id && (
+                <small>{filtered.length.toLocaleString(locale)}</small>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
       {section === "juz" ? (
         <div className="surah-grid index-grid">
           {juzMatches.map((j) => (
@@ -115,32 +154,59 @@ export function QuranIndex({ index }: { index: Omit<Surah, "verses">[] }) {
       ) : (
         <div className="surah-grid index-grid">
           {filtered.map((s) => (
-            <Link
-              className="surah-card"
+            <div
               key={s.id}
-              href={`/${locale}/quran/${s.slug}`}
+              className="chapter-tile"
+              data-pinned={pins.includes(s.id)}
             >
-              <span className="surah-number">{s.id}</span>
-              <div>
-                <h3>{locale === "en" ? s.transliteration : s.name}</h3>
-                <p>
-                  {locale === "en"
-                    ? s.translation
-                    : `${s.total_verses} ${d.ayahs}`}
-                </p>
-              </div>
-              <div className="surah-ar">
-                <span lang="ar">{s.name}</span>
-                <small>
-                  {s.total_verses} {d.ayahs}
-                </small>
-              </div>
-            </Link>
+              <Link className="surah-card" href={`/${locale}/quran/${s.slug}`}>
+                <span className="surah-number">{s.id}</span>
+                <div>
+                  <h3>{locale === "en" ? s.transliteration : s.name}</h3>
+                  <p>
+                    {locale === "en"
+                      ? s.translation
+                      : `${s.total_verses} ${d.ayahs}`}
+                  </p>
+                </div>
+                <div className="surah-ar">
+                  <span lang="ar">{s.name}</span>
+                  <small>
+                    {s.total_verses} {d.ayahs}
+                  </small>
+                </div>
+              </Link>
+              <button
+                type="button"
+                className="pin-surah"
+                aria-pressed={pins.includes(s.id)}
+                aria-label={
+                  t(
+                    "Pin on this device",
+                    "اس آلے پر پن کریں",
+                    "تثبيت على هذا الجهاز",
+                  ) +
+                  " · " +
+                  (locale === "en" ? s.transliteration : s.name)
+                }
+                onClick={() => toggle(s.id)}
+              >
+                {pins.includes(s.id) ? <PinOff size={17} /> : <Pin size={17} />}
+              </button>
+            </div>
           ))}
         </div>
       )}
       {!(section === "juz" ? juzMatches : filtered).length && (
-        <p className="empty-state">{d.noResults}</p>
+        <p className="empty-state">
+          {section === "surahs" && group === "pins" && !pins.length
+            ? t(
+                "Pin a Surah to keep it on your home screen on this device.",
+                "سورت کو ہوم پیج پر رکھنے کے لیے اس کے ساتھ موجود پن دبائیں۔",
+                "اضغط على الدبوس بجوار السورة لإضافتها إلى الصفحة الرئيسية.",
+              )
+            : d.noResults}
+        </p>
       )}
     </>
   );
@@ -269,6 +335,20 @@ export function Reader({
         ?.scrollIntoView({ block: "center", behavior: "instant" }),
     );
   }
+  function jumpTo(verse: number) {
+    if (verse < 1 || verse > surah.total_verses) return;
+    if (playing) playAyah(verse, fullRef.current);
+    else {
+      if (activeRef.current !== null) {
+        audio.current?.pause();
+        audio.current = null;
+        fullRef.current = false;
+        setFullMode(false);
+        setActive(null);
+      }
+      returnToVerse(verse);
+    }
+  }
   function setActive(value: number | null) {
     activeRef.current = value;
     setActiveAyah(value);
@@ -336,11 +416,11 @@ export function Reader({
       player?.play().catch(() => {});
       return;
     }
-    playAyah(activeRef.current || 1, true);
+    playAyah(query ? shown[0]?.ayah || position : position, true);
   }
   function stopOrResume() {
     const player = audio.current;
-    if (!player) return playAyah(activeRef.current || 1, fullMode);
+    if (!player) return playAyah(activeRef.current || position, fullMode);
     if (player.paused) player.play().catch(() => {});
     else player.pause();
   }
@@ -378,7 +458,36 @@ export function Reader({
                 : "مدنية"}
         </p>
       </div>
-      <div className="audio-dock" data-playing={playing}>
+      <div className="audio-dock recite-dock" data-playing={playing}>
+        <div className="verse-position">
+          <button
+            type="button"
+            disabled={position <= 1}
+            onClick={() => jumpTo(position - 1)}
+            aria-label={t("Previous ayah", "پچھلی آیت", "الآية السابقة")}
+          >
+            <ChevronLeft size={17} />
+          </button>
+          <Picker
+            grid
+            label={
+              t("Go to ayah", "آیت پر جائیں", "انتقل إلى الآية") +
+              " · " +
+              (locale === "en" ? surah.transliteration : surah.name)
+            }
+            value={position}
+            items={numbers(surah.total_verses, locale)}
+            change={jumpTo}
+          />
+          <button
+            type="button"
+            disabled={position >= surah.total_verses}
+            onClick={() => jumpTo(position + 1)}
+            aria-label={t("Next ayah", "اگلی آیت", "الآية التالية")}
+          >
+            <ChevronRight size={17} />
+          </button>
+        </div>
         <Practice
           verses={verses}
           offset={ayahOffset}
@@ -387,58 +496,38 @@ export function Reader({
           onOpen={() => audio.current?.pause()}
           onReturn={returnToVerse}
         />
-        <button className="button primary" onClick={toggleFull}>
-          {fullMode && playing ? <Pause size={17} /> : <Play size={17} />}{" "}
-          {fullMode && playing
-            ? t("Pause", "روکیں", "إيقاف مؤقت")
-            : t("Listen to Surah", "سورت سنیں", "استمع للسورة")}
-        </button>
         <button
-          className="icon-button"
+          className="button primary"
+          onClick={toggleFull}
           aria-label={
-            locale === "ur"
-              ? "پچھلی آیت"
-              : locale === "ar"
-                ? "الآية السابقة"
-                : "Previous ayah"
-          }
-          onClick={() => playAyah(Math.max(1, (activeAyah || 1) - 1), fullMode)}
-        >
-          <SkipBack size={17} />
-        </button>
-        <button
-          className="icon-button"
-          aria-label={
-            locale === "ur"
-              ? playing
-                ? "تلاوت روکیں"
-                : "تلاوت سنیں"
-              : playing
-                ? "Pause"
-                : "Play"
-          }
-          onClick={stopOrResume}
-        >
-          {playing ? <Pause size={17} /> : <Play size={17} />}
-        </button>
-        <button
-          className="icon-button"
-          aria-label={
-            locale === "ur"
-              ? "اگلی آیت"
-              : locale === "ar"
-                ? "الآية التالية"
-                : "Next ayah"
-          }
-          onClick={() =>
-            playAyah(
-              Math.min(surah.total_verses, (activeAyah || 0) + 1),
-              fullMode,
-            )
+            fullMode && playing
+              ? t("Pause", "روکیں", "إيقاف مؤقت")
+              : t("Listen from here", "یہاں سے سنیں", "استمع من هنا")
           }
         >
-          <SkipForward size={17} />
+          {fullMode && playing ? <Pause size={17} /> : <Play size={17} />}
+          <span>
+            {fullMode && playing
+              ? t("Pause", "روکیں", "إيقاف مؤقت")
+              : t("Listen from here", "یہاں سے سنیں", "استمع من هنا")}
+          </span>
         </button>
+        {activeAyah && !fullMode && (
+          <button
+            className="icon-button"
+            aria-label={
+              playing
+                ? t("Pause ayah", "تلاوت روکیں", "إيقاف التلاوة")
+                : t("Resume ayah", "تلاوت جاری رکھیں", "متابعة التلاوة")
+            }
+            onClick={stopOrResume}
+          >
+            {playing ? <Pause size={17} /> : <Play size={17} />}
+          </button>
+        )}
+        <div className="verse-meter" aria-hidden>
+          <i style={{ width: (100 * position) / surah.total_verses + "%" }} />
+        </div>
         <span className="audio-status">
           <Volume2 size={14} />{" "}
           {activeAyah

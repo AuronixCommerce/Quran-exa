@@ -1,5 +1,6 @@
 "use client";
 
+import { QuickShelf } from "./quick-shelf";
 import { MoonWindow, VerseJump, ReflectionActions } from "./journey";
 import { queueQuestion } from "@/lib/quranexa/compose";
 import Link from "next/link";
@@ -44,6 +45,9 @@ export function Home({
   const { locale, d, prefs, setPrefs, items } = useQ();
   const router = useRouter();
   const [offset, setOffset] = useState(0);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const step = (by: number) =>
+    setOffset((old) => (old + by + reflections.length) % reflections.length);
   const daily = reflections[(day + offset) % reflections.length];
   const [question, setQuestion] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
@@ -150,8 +154,31 @@ export function Home({
         </div>
       </section>
       <VerseJump index={index} />
+      <QuickShelf index={index} />
       <section className="study-desk">
-        <article className="moment">
+        <article
+          className="moment"
+          onTouchStart={(e) => {
+            const a = e.touches[0];
+            touch.current =
+              e.touches.length === 1 &&
+              !(e.target as HTMLElement).closest("a,button")
+                ? { x: a.clientX, y: a.clientY }
+                : null;
+          }}
+          onTouchCancel={() => (touch.current = null)}
+          onTouchEnd={(e) => {
+            const start = touch.current;
+            touch.current = null;
+            if (!start || e.touches.length || window.getSelection()?.toString())
+              return;
+            const a = e.changedTouches[0],
+              dx = a.clientX - start.x,
+              dy = a.clientY - start.y;
+            if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.8)
+              step((dx < 0 ? 1 : -1) * (locale === "en" ? 1 : -1));
+          }}
+        >
           <div className="moment-h">
             <span className="chapter-label">{copy.daily}</span>
             <Link href={`/${locale}${daily.url}`}>
@@ -168,6 +195,8 @@ export function Home({
             {daily.arabic}
           </div>
           <p
+            key={daily.id + prefs.translation}
+            aria-live="polite"
             dir={prefs.translation === "ur" ? "rtl" : "ltr"}
             lang={prefs.translation}
           >
@@ -192,6 +221,14 @@ export function Home({
               ))}
             </div>
           )}
+          <div className="reflection-meter" aria-hidden>
+            <i
+              style={{
+                width: 100 / reflections.length + "%",
+                insetInlineStart: (100 * offset) / reflections.length + "%",
+              }}
+            />
+          </div>
           <div className="reflection-footer">
             <Link
               className="text-link"
@@ -200,14 +237,7 @@ export function Home({
               <span className="exa-ai nav-ai" aria-hidden />
               {d.ask}
             </Link>
-            <ReflectionActions
-              source={daily}
-              onStep={(by) =>
-                setOffset(
-                  (old) => (old + by + reflections.length) % reflections.length,
-                )
-              }
-            />
+            <ReflectionActions source={daily} onStep={step} />
           </div>
         </article>
         <div className="ask-desk">

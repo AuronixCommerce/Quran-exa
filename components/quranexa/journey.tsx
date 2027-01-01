@@ -40,6 +40,10 @@ export function MoonWindow() {
           fill="none"
         >
           <defs>
+            <radialGradient id="lamp-glow">
+              <stop stopColor="#ffcd67" stopOpacity=".74" />
+              <stop offset="1" stopColor="#f3c572" stopOpacity="0" />
+            </radialGradient>
             <clipPath id="exa-arch">
               <path d={arch} />
             </clipPath>
@@ -115,9 +119,22 @@ export function MoonWindow() {
               stroke="#e4ca90"
               opacity=".85"
             >
-              <path d="M0 -200V-22M0 22V42M0 -22L9 0 0 22 -9 0Z" />
-              <circle r="3" fill="#f2d698" />
-              <circle cy="45" r="2" />
+              <g className="sway-lamp">
+                <path d="M0 -200V-29 M0 27v14 M-12 -14H12L0 -27Z M-12 16H12L0 27Z" />
+                <path
+                  d="M-12 -14H12L16 -6V9L12 16H-12L-16 9V-6Z"
+                  fill="#114840"
+                  strokeWidth="1.5"
+                />
+                <path d="M-6 -14L-9 -5V10L-6 16 M6 -14L9 -5V10L6 16 M-16 -6H16 M-16 10H16" />
+                <circle r="36" fill="url(#lamp-glow)" stroke="none" />
+                <path
+                  d="M0 -9Q12 7 0 9Q-10 7 0 -9"
+                  fill="#ffefb1"
+                  stroke="none"
+                />
+                <circle cy="42" r="2.5" fill="#ffe395" />
+              </g>
             </g>
           ))}
         </svg>

@@ -76,6 +76,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
     p
       ? path.includes("/" + p)
       : path === `/${locale}` || path === `/${locale}/`;
+  const activeDock = [
+    "",
+    "quran",
+    "ask",
+    "bookmarks",
+    signedIn ? "profile" : "login",
+  ].findIndex(isActive);
   const protectedIcon = (kind: "bookmarks" | "history") =>
     !signedIn ? (
       <LockKeyhole size={17} />
@@ -273,12 +280,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      <nav className="mobile-dock" aria-label={d.home}>
-        <Link href={`/${locale}`} className={isActive("") ? "active" : ""}>
+      <nav className="mobile-dock" aria-label={d.home} data-tab={activeDock}>
+        <Link
+          aria-current={activeDock === 0 ? "page" : undefined}
+          href={`/${locale}`}
+          className={isActive("") ? "active" : ""}
+        >
           <House />
           <span>{d.home}</span>
         </Link>
         <Link
+          aria-current={activeDock === 1 ? "page" : undefined}
           href={`/${locale}/quran`}
           className={isActive("quran") ? "active" : ""}
         >
@@ -286,6 +298,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <span>{d.quran}</span>
         </Link>
         <Link
+          aria-current={activeDock === 2 ? "page" : undefined}
           href={`/${locale}/ask`}
           className={isActive("ask") ? "active" : ""}
         >
@@ -293,6 +306,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <span>{d.ask}</span>
         </Link>
         <Link
+          aria-current={activeDock === 3 ? "page" : undefined}
           href={`/${locale}/bookmarks`}
           className={isActive("bookmarks") ? "active" : ""}
         >
@@ -300,6 +314,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <span>{d.bookmarks}</span>
         </Link>
         <Link
+          aria-current={activeDock === 4 ? "page" : undefined}
           href={`/${locale}/${signedIn ? "profile" : "login"}`}
           className={isActive(signedIn ? "profile" : "login") ? "active" : ""}
         >

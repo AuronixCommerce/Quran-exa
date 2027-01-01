@@ -6,6 +6,7 @@ import "./compact.css";
 import "./journey.css";
 import "./conversation.css";
 import "./studio.css";
+import "./reading.css";
 import { Manrope, Noto_Sans_Arabic } from "next/font/google";
 const latin = Manrope({
   subsets: ["latin"],
