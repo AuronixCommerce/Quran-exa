@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SITE_ORIGIN } from "@/lib/quranexa/site-origin";
 import "./ui.css";
 import "./sakinah.css";
 import "./study.css";
@@ -19,6 +20,7 @@ const arabic = Noto_Sans_Arabic({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_ORIGIN),
   title: "Quran -EXA — Ask. Read. Understand.",
   description:
     "Read the Quran in Arabic, English and Urdu. Explore source-grounded Islamic knowledge with Quran -EXA.",
