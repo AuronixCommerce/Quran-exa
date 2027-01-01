@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -35,6 +36,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { locale, d, signedIn, profilePhoto, prefs, setPrefs, save } = useQ();
   const path = usePathname();
   const chatting = /\/ask\/?$/.test(path);
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (chatting) return;
+    const sync = () =>
+      bar.current?.classList.toggle("is-floating", window.scrollY > 12);
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+    return () => window.removeEventListener("scroll", sync);
+  }, [chatting]);
   const icons = [
     House,
     BookOpen,
@@ -98,7 +108,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             ? "مواد پر جائیں"
             : "انتقل إلى المحتوى"}
       </a>
-      <header className="site-header">
+      <header ref={bar} className="site-header exa-nav">
         <div className="header-inner">
           <Link
             href={"/" + locale}
@@ -298,7 +308,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
           ) : (
             <UserRound />
           )}
-          <span>{signedIn ? d.account : d.signIn}</span>
+          <span>
+            {signedIn
+              ? d.account
+              : locale === "en"
+                ? "Sign in"
+                : locale === "ur"
+                  ? "داخل ہوں"
+                  : "دخول"}
+          </span>
         </Link>
       </nav>
 

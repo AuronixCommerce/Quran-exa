@@ -115,7 +115,24 @@ export default async function Page({ params, searchParams }: Props) {
   if (route === "home")
     content = (
       <Home
-        daily={verseSource(94, 5)!}
+        index={surahIndex}
+        reflections={[
+          [94, 5],
+          [20, 114],
+          [55, 13],
+          [93, 5],
+          [112, 1],
+          [94, 6],
+          [1, 6],
+          [53, 39],
+          [96, 1],
+          [55, 60],
+          [93, 11],
+          [2, 152],
+          [97, 3],
+          [87, 1],
+        ].map(([s, a]) => verseSource(s, a)!)}
+        day={Math.floor(Date.now() / 86400000)}
         popular={[1, 2, 18, 36, 55, 67].map((id) =>
           surahIndex.find((x) => x.id === id)!,
         )}

@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Practice } from "./practice";
+import { useWords } from "./journey";
 import juzIndex from "@/data/juz.json";
 import Link from "next/link";
 import {
@@ -27,21 +29,32 @@ import { useQ } from "./context";
 import { Choice, PageHead } from "./controls";
 import { SourceCard } from "./passages";
 import { Surah, Source } from "@/lib/quranexa/types";
+function searchKey(s: string) {
+  return s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[٠-٩۰-۹]/g, (x) => String(x.charCodeAt(0) % 16))
+    .replace(/[\u064b-\u065f\u0670\u06d6-\u06ed\u0300-\u036f]/g, "")
+    .replace(/[ٱ]/g, "ا")
+    .replace(/[یى]/g, "ي")
+    .replace(/ک/g, "ك")
+    .replace(/[ہھ]/g, "ه")
+    .replace(/[\s'’.-]+/g, "");
+}
 export function QuranIndex({ index }: { index: Omit<Surah, "verses">[] }) {
   const { locale, d } = useQ();
   const [search, setSearch] = useState(""),
     [section, setSection] = useState("surahs");
+  const key = searchKey(search);
   const filtered = index.filter((s) =>
-    [s.id, s.name, s.transliteration, s.translation]
-      .join(" ")
-      .toLowerCase()
-      .includes(search.toLowerCase()),
+    [s.id, s.name, s.transliteration, s.translation].some((v) =>
+      searchKey(String(v)).includes(key),
+    ),
   );
   const juzMatches = juzIndex.filter((j) =>
-    [j.id, j.name, j.arabic, d.juz + " " + j.id]
-      .join(" ")
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
+    [j.id, j.name, j.arabic, d.juz + " " + j.id].some((v) =>
+      searchKey(String(v)).includes(key),
+    ),
   );
   const hint =
     section === "juz"
@@ -158,12 +171,15 @@ export function Reader({
   const audio = useRef<HTMLAudioElement | null>(null),
     fullRef = useRef(false),
     activeRef = useRef<number | null>(null);
-  const filtered = verses.filter((v) =>
-    [v.ayah, v.arabic, v.en, v.ur]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.toLowerCase()),
-  );
+  const t = useWords();
+  const key = searchKey(query);
+  const filtered = key
+    ? verses.filter((v) =>
+        [v.ayah, v.arabic, v.en, v.ur, v.transliteration].some(
+          (x) => x != null && searchKey(String(x)).includes(key),
+        ),
+      )
+    : verses;
   const pages = Math.ceil(filtered.length / 20);
   const shown = filtered.slice(page * 20, page * 20 + 20);
   const edition = process.env.NEXT_PUBLIC_QURAN_AUDIO_EDITION || "ar.alafasy";
@@ -243,6 +259,16 @@ export function Reader({
     },
     [],
   );
+  function returnToVerse(value: number) {
+    setQuery("");
+    setPage(Math.floor((value - 1) / 20));
+    setPosition(value);
+    requestAnimationFrame(() =>
+      document
+        .getElementById("ayah-" + value)
+        ?.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+  }
   function setActive(value: number | null) {
     activeRef.current = value;
     setActiveAyah(value);
@@ -352,14 +378,20 @@ export function Reader({
                 : "مدنية"}
         </p>
       </div>
-      <div className="audio-dock">
+      <div className="audio-dock" data-playing={playing}>
+        <Practice
+          verses={verses}
+          offset={ayahOffset}
+          edition={edition}
+          current={query ? shown[0]?.ayah || position : position}
+          onOpen={() => audio.current?.pause()}
+          onReturn={returnToVerse}
+        />
         <button className="button primary" onClick={toggleFull}>
           {fullMode && playing ? <Pause size={17} /> : <Play size={17} />}{" "}
-          {locale === "ur"
-            ? "مکمل سورت سنیں"
-            : locale === "ar"
-              ? "استمع للسورة كاملة"
-              : "Read full Surah"}
+          {fullMode && playing
+            ? t("Pause", "روکیں", "إيقاف مؤقت")
+            : t("Listen to Surah", "سورت سنیں", "استمع للسورة")}
         </button>
         <button
           className="icon-button"
@@ -410,11 +442,14 @@ export function Reader({
         <span className="audio-status">
           <Volume2 size={14} />{" "}
           {activeAyah
-            ? `${locale === "ur" ? "آیت" : "Ayah"} ${activeAyah} / ${surah.total_verses}`
-            : locale === "ur"
-              ? "آیت بہ آیت تلاوت"
-              : "Ayah-by-ayah recitation"}{" "}
-          · {locale === "ur" ? "مشاری راشد العفاسی" : "Mishary Rashid Alafasy"}
+            ? `${t("Ayah", "آیت", "الآية")} ${activeAyah} / ${surah.total_verses}`
+            : t("Ayah by ayah", "آیت بہ آیت تلاوت", "تلاوة آية بآية")}{" "}
+          ·{" "}
+          {t(
+            "Mishary Rashid Alafasy",
+            "مشاری راشد العفاسی",
+            "مشاري راشد العفاسي",
+          )}
         </span>
       </div>
       <div className="reader-toolbar">
@@ -512,7 +547,7 @@ export function Reader({
           {position} / {surah.total_verses}
         </span>
       </div>
-      <div className="reader-passages">
+      <div className="reader-passages" key={page}>
         {shown.map((v) => (
           <SourceCard
             source={v}

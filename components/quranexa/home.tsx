@@ -1,5 +1,6 @@
 "use client";
 
+import { MoonWindow, VerseJump, ReflectionActions } from "./journey";
 import { queueQuestion } from "@/lib/quranexa/compose";
 import Link from "next/link";
 import { useState, useRef } from "react";
@@ -17,7 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { sourceLabel } from "@/lib/quranexa/labels";
-import { Source } from "@/lib/quranexa/types";
+import type { Source, Surah } from "@/lib/quranexa/types";
 import { useQ } from "./context";
 
 type PopularSurah = {
@@ -30,14 +31,20 @@ type PopularSurah = {
 };
 
 export function Home({
-  daily,
+  reflections,
+  index,
+  day,
   popular,
 }: {
-  daily: Source;
+  reflections: Source[];
+  index: Omit<Surah, "verses">[];
+  day: number;
   popular: PopularSurah[];
 }) {
   const { locale, d, prefs, items } = useQ();
   const router = useRouter();
+  const [offset, setOffset] = useState(0);
+  const daily = reflections[(day + offset) % reflections.length];
   const [question, setQuestion] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const latest = items.find((item) => item.kind === "history");
@@ -100,9 +107,7 @@ export function Home({
   return (
     <>
       <section className="horizon">
-        <div className="vista" aria-hidden="true">
-          <div className="night-sky" />
-        </div>
+        <MoonWindow />
         <div className="hero-copy">
           <span className="chapter-label">{copy.hello}</span>
           <h1>
@@ -135,9 +140,16 @@ export function Home({
               {copy.ask}
             </button>
           </div>
-          {latest && <small dir="auto">{latest.value.surah?sourceLabel(latest.value,locale):latest.value.title}</small>}
+          {latest && (
+            <small dir="auto">
+              {latest.value.surah
+                ? sourceLabel(latest.value, locale)
+                : latest.value.title}
+            </small>
+          )}
         </div>
       </section>
+      <VerseJump index={index} />
       <section className="study-desk">
         <article className="moment">
           <div className="moment-h">
@@ -146,7 +158,13 @@ export function Home({
               {sourceLabel(daily, locale)} <ArrowUpRight size={15} />
             </Link>
           </div>
-          <div className="moment-ar" lang="ar" dir="rtl">
+          <div
+            key={daily.id}
+            className="moment-ar"
+            translate="no"
+            lang="ar"
+            dir="rtl"
+          >
             {daily.arabic}
           </div>
           <p
@@ -155,13 +173,23 @@ export function Home({
           >
             {prefs.translation === "ur" ? daily.ur : daily.en}
           </p>
-          <Link
-            className="text-link"
-            href={`/${locale}/ask?context=${encodeURIComponent(daily.id)}`}
-          >
-            <span className="exa-ai nav-ai" aria-hidden />
-            {d.ask}
-          </Link>
+          <div className="reflection-footer">
+            <Link
+              className="text-link"
+              href={`/${locale}/ask?context=${encodeURIComponent(daily.id)}`}
+            >
+              <span className="exa-ai nav-ai" aria-hidden />
+              {d.ask}
+            </Link>
+            <ReflectionActions
+              source={daily}
+              onStep={(by) =>
+                setOffset(
+                  (old) => (old + by + reflections.length) % reflections.length,
+                )
+              }
+            />
+          </div>
         </article>
         <div className="ask-desk">
           <div className="moment-h">
