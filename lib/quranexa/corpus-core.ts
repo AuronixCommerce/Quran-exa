@@ -1,3 +1,4 @@
+import {readCommentary} from './tafsir-reader';
 import {Source,Locale} from './types';
 import {searchSources,verseSource,retrieve,normalize,duas,hadith} from './sources';
 import catalog from '@/data/catalog.json';
@@ -12,7 +13,7 @@ async function source(id:string):Promise<Source|null>{
  const q=id.match(/^(quran|dua):(\d+):(\d+)$/);if(q){const s=verseSource(+q[2],+q[3]);return s?{...s,id,kind:q[1] as 'quran'|'dua'}:null;}
  if(id.startsWith('dua:hisn:'))return duas.find(s=>s.id===id)||null;
  const h=id.match(/^hadith:(bukhari|muslim|abudawud|tirmidhi|nasai|ibnmajah):(\d+(?:\.\d+)?)$/);if(h){const rows=await reader<Source[]>(`hadith/${h[1]}/${Math.floor(Number(h[2])/100)}.json`);return rows?.find(s=>s.id===id)||null;}
- const t=id.match(/^tafsir:([a-z-]+):(\d+):(\d+)$/);if(t){const edition=tafsirEditions.find(e=>e.slug===t[1]);if(!edition||!verseSource(+t[2],+t[3]))return null;const data=await reader<any>(`tafsir/${t[1]}/${t[2]}.json`);const text=data?.texts[data.ayahs[t[3]]];if(!text)return null;return {id,kind:'tafsir',title:`${edition.name} ${t[2]}:${t[3]}`,arabic:edition.language==='ar'?text:'',en:edition.language==='en'?text:'',ur:edition.language==='ur'?text:undefined,url:`/tafsir/${t[1]}/${t[2]}/${t[3]}`,sourceUrl:edition.source,surah:+t[2],ayah:+t[3],textLanguage:edition.language as Locale,edition:edition.name};}
+ const t=id.match(/^tafsir:([a-z-]+):(\d+):(\d+)$/);if(t){const edition=tafsirEditions.find(e=>e.slug===t[1]);if(!edition||!verseSource(+t[2],+t[3]))return null;const data=await reader<any>(`tafsir/${t[1]}/${t[2]}.json`);const text=data?.texts?.[data?.ayahs?.[t[3]]]||await readCommentary(edition.slug,+t[2],+t[3]);if(!text)return null;return {id,kind:'tafsir',title:`${edition.name} ${t[2]}:${t[3]}`,arabic:edition.language==='ar'?text:'',en:edition.language==='en'?text:'',ur:edition.language==='ur'?text:undefined,url:`/tafsir/${t[1]}/${t[2]}/${t[3]}`,sourceUrl:edition.source,surah:+t[2],ayah:+t[3],textLanguage:edition.language as Locale,edition:edition.name};}
  return null;
 }
 async function tafsirs(s:number,a:number,language?:string){const candidates=tafsirEditions.filter(e=>!language||e.language===language);return (await Promise.all(candidates.map(e=>source(`tafsir:${e.slug}:${s}:${a}`)))).filter(Boolean) as Source[];}
