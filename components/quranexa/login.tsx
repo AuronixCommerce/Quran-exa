@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -28,6 +29,7 @@ import {
   googleProvider,
 } from "@/lib/quranexa/firebase";
 import { useQ } from "./context";
+import "./google-signin-status.css";
 
 function authMessage(error: unknown, locale: string) {
   const code = String((error as { code?: string })?.code || "");
@@ -74,6 +76,45 @@ function authMessage(error: unknown, locale: string) {
       : "Quran -EXA Auth: Could not complete the request. Please try again.";
 }
 
+export function GoogleSignInStatus({ locale }: { locale: string }) {
+  const tr = (en: string, ur: string, ar: string) =>
+    locale === "ur" ? ur : locale === "ar" ? ar : en;
+  return (
+    <div
+      className="google-signin-overlay"
+      lang={locale}
+      dir={locale === "en" ? "ltr" : "rtl"}
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      <div className="google-signin-status">
+        <div className="google-signin-brand">
+          <span className="seal" aria-hidden="true" />
+          <bdi lang="en" dir="ltr">Quran -EXA</bdi>
+        </div>
+        <div className="google-signin-track" aria-hidden="true">
+          <span />
+        </div>
+        <p className="google-signin-title">
+          {tr(
+            "Redirecting to Google Sign-In…",
+            "گوگل سائن اِن پر منتقل کیا جا رہا ہے…",
+            "جارٍ الانتقال إلى تسجيل الدخول باستخدام Google…",
+          )}
+        </p>
+        <p className="google-signin-note">
+          {tr(
+            "Complete sign-in in the Google window to continue.",
+            "جاری رکھنے کے لیے گوگل کی ونڈو میں سائن اِن مکمل کریں۔",
+            "أكمل تسجيل الدخول في نافذة Google للمتابعة.",
+          )}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function Login() {
   const { locale, d, signedIn, user } = useQ();
   const router = useRouter();
@@ -85,7 +126,8 @@ export function Login() {
     [password, setPassword] = useState(""),
     [name, setName] = useState(""),
     [show, setShow] = useState(false),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [googlePending, setGooglePending] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
@@ -133,13 +175,18 @@ export function Login() {
     }
   }
   async function google() {
+    if (busy) return;
+    if (!firebaseReady) return toast.error(authMessage(null, locale));
     setBusy(true);
+    setGooglePending(true);
     try {
+      // Start the real popup in the click handler, without delaying user activation.
       await signInWithPopup(auth, googleProvider);
       router.push(`/${locale}/ask`);
     } catch (error) {
       toast.error(authMessage(error, locale));
     } finally {
+      setGooglePending(false);
       setBusy(false);
     }
   }
@@ -220,7 +267,9 @@ export function Login() {
           </span>
         </div>
       </div>
-      <div className="auth-card">
+      {googlePending &&
+        createPortal(<GoogleSignInStatus locale={locale} />, document.body)}
+      <div className="auth-card" aria-busy={busy} inert={googlePending}>
         <div className="auth-card-head">
           <span className="seal login-mark" aria-hidden="true" />
           <div>
