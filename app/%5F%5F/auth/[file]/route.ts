@@ -7,24 +7,29 @@ const files = new Set([
   "iframe.js",
   "experiments.js",
   "links",
+  "links.js",
 ]);
 type RouteContext = { params: Promise<{ file: string }> };
 async function proxy(req: Request, ctx: RouteContext) {
   const { file } = await ctx.params;
   if (!files.has(file) || (req.method === "POST" && file !== "handler"))
     return new Response(null, { status: 404 });
-  const project =
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "quranexaauthpfp";
-  if (
-    (project !== "quranexaauthpfp" && project !== "quran-exa-auronix") ||
-    (process.env.FIREBASE_AUTH_PROJECT_ID &&
-      process.env.FIREBASE_AUTH_PROJECT_ID !== project)
-  )
+  const requestUrl = new URL(req.url);
+  const isReaderHost = requestUrl.hostname === "quran-exa.auronixcommerce.com";
+  const project = isReaderHost
+    ? "quran-exa-auronix"
+    : process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "quranexaauthpfp";
+  // The branded hostname is dedicated to the reader project. Keep the legacy
+  // hostname on its existing, independently checked project configuration.
+  if (isReaderHost ? !process.env.NEXT_PUBLIC_EXA_READER_KEY :
+    ((project !== "quranexaauthpfp" && project !== "quran-exa-auronix") ||
+      (process.env.FIREBASE_AUTH_PROJECT_ID &&
+        process.env.FIREBASE_AUTH_PROJECT_ID !== project)))
     return new Response(null, { status: 503 });
   const upstream = new URL(
     "https://" + project + ".firebaseapp.com/__/auth/" + file,
   );
-  upstream.search = new URL(req.url).search;
+  upstream.search = requestUrl.search;
   const type = req.headers.get("content-type") || "";
   if (
     req.method === "POST" &&
