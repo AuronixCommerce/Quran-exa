@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import ts from "typescript";
 
-function load(path, env, fetch, extra = {}) {
+function load(path, env, fetch, extra = {}, window) {
   const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
   const result = ts.transpileModule(source, {
     compilerOptions: {
@@ -22,11 +22,12 @@ function load(path, env, fetch, extra = {}) {
     ...extra,
   };
   const exports = {};
-  new Function("require", "exports", "process", "fetch", result.outputText)(
+  new Function("require", "exports", "process", "fetch", "window", result.outputText)(
     (name) => mocks[name],
     exports,
     { env },
     fetch,
+    window,
   );
   return exports;
 }
@@ -62,9 +63,9 @@ test("Firebase redirect proxy is confined to matching projects and strips cookie
       return new Response("ok");
     },
   );
-  const request = (file = "handler") =>
+  const request = (file = "handler", host = "example.org") =>
     GET(
-      new Request("https://example.org/__/auth/" + file, {
+      new Request("https://" + host + "/__/auth/" + file, {
         headers: { cookie: "private=test", authorization: "test" },
       }),
       { params: Promise.resolve({ file }) },
@@ -78,10 +79,58 @@ test("Firebase redirect proxy is confined to matching projects and strips cookie
   assert.equal((await request()).status, 503);
   env.FIREBASE_AUTH_PROJECT_ID = "quran-exa-auronix";
   assert.equal((await request()).status, 200);
+  assert.equal((await request("handler", "quran-exa.auronixcommerce.com")).status, 503);
+  env.NEXT_PUBLIC_EXA_READER_KEY = "reader";
+  env.NEXT_PUBLIC_FIREBASE_PROJECT_ID = "quranexaauthpfp";
+  env.FIREBASE_AUTH_PROJECT_ID = "quranexaauthpfp";
+  assert.equal((await request("handler", "quran-exa.auronixcommerce.com")).status, 200);
+  assert.equal((await request("links.js", "quran-exa.auronixcommerce.com")).status, 200);
+  assert.equal((await request()).status, 200);
   assert.deepEqual(sent, [
     "quranexaauthpfp.firebaseapp.com",
     "quran-exa-auronix.firebaseapp.com",
+    "quran-exa-auronix.firebaseapp.com",
+    "quran-exa-auronix.firebaseapp.com",
+    "quranexaauthpfp.firebaseapp.com",
   ]);
+});
+
+test("Reader client uses the same-origin branded auth helper only on the new HTTPS host", () => {
+  const cases = [
+    ["quran-exa.auronixcommerce.com", "https:", "quran-exa.auronixcommerce.com"],
+    ["quran-exa.vercel.app", "https:", "quran-exa-auronix.firebaseapp.com"],
+    ["localhost", "http:", "quran-exa-auronix.firebaseapp.com"],
+  ];
+  for (const [hostname, protocol, expected] of cases) {
+    const configs = [];
+    load("lib/quranexa/firebase.ts", { NEXT_PUBLIC_EXA_READER_KEY: "reader" }, undefined, {
+      "firebase/app": { getApps: () => [], initializeApp: (config, name) => (configs.push({config, name}), {config, name}) },
+      "firebase/auth": { getAuth: (app) => app, GoogleAuthProvider: class { setCustomParameters() {} } },
+      "firebase/database": { getDatabase: () => ({}) },
+    }, { location: { hostname, protocol } });
+    assert.equal(configs[0].config.authDomain, "quranexaauthpfp.firebaseapp.com");
+    assert.equal(configs[1].name, "exa-readers");
+    assert.equal(configs[1].config.authDomain, expected);
+  }
+});
+
+test("Branded Firebase init helper uses only dedicated reader project", async () => {
+  const env = { NEXT_PUBLIC_EXA_READER_KEY: "reader" };
+  let requests = 0;
+  const { GET } = load("app/%255F%255F/firebase/init.json/route.ts", env,
+    async (url, init) => {
+      requests++;
+      assert.equal(url, "https://quran-exa-auronix.firebaseapp.com/__/firebase/init.json");
+      assert.equal(init.headers, undefined);
+      assert.equal(init.redirect, "error");
+      return Response.json({ projectId: "quran-exa-auronix" });
+    });
+  const url = "https://quran-exa.auronixcommerce.com/__/firebase/init.json";
+  assert.equal((await GET(new Request(url))).status, 200);
+  assert.equal((await GET(new Request("https://quran-exa.vercel.app/__/firebase/init.json"))).status, 404);
+  delete env.NEXT_PUBLIC_EXA_READER_KEY;
+  assert.equal((await GET(new Request(url))).status, 404);
+  assert.equal(requests, 1);
 });
 
 test("Same UID in different projects cannot select the same chats", async () => {

@@ -38,7 +38,14 @@ export const readerApp = readerKey
       {
         apiKey: readerKey,
         projectId: "quran-exa-auronix",
-        authDomain: "quran-exa-auronix.firebaseapp.com",
+        // Only the dedicated production host uses its same-origin auth proxy.
+        // Keep the default Firebase helper on the older host and local previews.
+        authDomain:
+          typeof window !== "undefined" &&
+          window.location.protocol === "https:" &&
+          window.location.hostname === "quran-exa.auronixcommerce.com"
+            ? "quran-exa.auronixcommerce.com"
+            : "quran-exa-auronix.firebaseapp.com",
         appId: "1:883808906685:web:aa0f54de823d498406f6d4",
         databaseURL: "https://quran-exa-auronix-default-rtdb.firebaseio.com",
         storageBucket: "quran-exa-auronix.firebasestorage.app",
