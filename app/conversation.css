@@ -1,0 +1,727 @@
+/* Only the messages scroll. The landscape stays behind the controls. */
+.exa-chat {
+  isolation: isolate;
+  position: relative;
+}
+.exa-chat::before,
+.exa-chat::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity 0.55s;
+  opacity: 0;
+}
+.exa-chat::before {
+  background:
+    radial-gradient(ellipse at 50% 36%, #ffe5aa38, transparent 48%),
+    linear-gradient(0deg, #80bfb72b, transparent 70%);
+}
+.exa-chat::after {
+  background: url("/brand/dusk.svg") no-repeat 50% 82% / cover;
+  mask-image: linear-gradient(transparent 39%, #000 102%);
+  filter: saturate(0.74);
+}
+.exa-chat[data-welcome="true"]::before {
+  opacity: 1;
+}
+.exa-chat[data-welcome="true"]::after {
+  opacity: 0.19;
+}
+.dark .exa-chat[data-welcome="true"]::after {
+  opacity: 0.27;
+}
+.dark .exa-chat::before {
+  background: radial-gradient(ellipse at 50% 38%, #2c756957, transparent 60%);
+}
+.chat-main .exa-chat .chat-toolbar {
+  width: min(95%, 1270px);
+  margin: 12px auto 0;
+  padding: 0 10px;
+}
+.exa-chat .chat-toolbar .button {
+  border-radius: 100px;
+  background: color-mix(in srgb, var(--card) 76%, transparent);
+  box-shadow: 0 3px 8px #00352e06;
+  transition:
+    background 0.3s,
+    transform 0.3s;
+}
+.exa-chat .chat-toolbar .button:hover {
+  background: var(--secondary);
+  transform: translateY(-1px);
+}
+.exa-chat .chat-toolbar .button:last-child {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
+}
+.exa-chat .chat-toolbar > span {
+  color: var(--primary);
+}
+.chat-main .message-scroll .exa-intro {
+  width: min(100%, 755px);
+  padding-block: 12px;
+}
+.exa-halo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 18px;
+  width: 172px;
+  height: 134px;
+  color: #b58b44;
+}
+.exa-halo svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.exa-halo svg g {
+  opacity: 0.56;
+  transform-origin: center;
+}
+.exa-halo .exa-ai {
+  width: 76px;
+  height: 76px;
+  filter: drop-shadow(0 8px 9px #075a4340);
+}
+.dark .exa-halo {
+  color: #f3cf80;
+}
+.message-scroll .exa-intro h1 {
+  font-size: clamp(29px, 3.8vw, 51px);
+  letter-spacing: -0.055em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.exa-intro h1 bdi {
+  color: var(--primary);
+}
+.message-scroll .exa-intro h1:dir(rtl) {
+  line-height: 1.65;
+  letter-spacing: 0;
+  font-size: clamp(26px, 3.2vw, 43px);
+}
+.idea-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 32px auto 14px;
+}
+.idea-cards button {
+  border: 1px solid color-mix(in srgb, var(--input) 64%, transparent);
+  background: color-mix(in srgb, var(--card) 87%, transparent);
+  border-radius: 21px;
+  box-shadow: 0 4px 18px -10px #123b3426;
+  display: grid;
+  text-align: start;
+  grid-template-columns: 1fr auto;
+  gap: 14px 6px;
+  align-items: center;
+  padding: 17px 18px;
+  transition:
+    transform 0.3s var(--ease),
+    border-color 0.25s,
+    background 0.25s;
+  backdrop-filter: blur(12px);
+  color: var(--foreground);
+}
+.idea-cards button > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #deeee6;
+  color: #08664e;
+}
+.idea-cards button:nth-child(2) > span {
+  color: #865516;
+  background: #f8ecd2;
+}
+.idea-cards button:nth-child(3) > span {
+  color: #335f80;
+  background: #e2edf6;
+}
+.idea-cards button > svg {
+  opacity: 0.65;
+  grid-column: 2;
+  grid-row: 1;
+  transition: translate 0.3s;
+}
+.idea-cards button:dir(rtl) > svg {
+  transform: scaleX(-1);
+}
+.idea-cards button strong {
+  grid-column: 1/-1;
+  font: 650 15px/1.5 var(--display);
+  align-self: start;
+}
+.idea-cards button:dir(rtl) strong {
+  line-height: 1.85;
+  font-size: 16px;
+}
+.idea-cards button:hover {
+  transform: translateY(-4px);
+  border-color: var(--primary);
+  background: var(--card);
+}
+.idea-cards button:hover > svg {
+  translate: 0 -3px;
+}
+.more-ideas,
+.ask-reuse,
+.ask-latest,
+.citation-tags button,
+.chat-reference a,
+.chat-reference [data-slot="dialog-title"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.more-ideas {
+  min-height: 38px;
+  padding-inline: 15px;
+  font-size: 13px;
+  border-radius: 25px;
+  color: var(--primary);
+}
+.more-ideas:hover {
+  background: var(--secondary);
+}
+.more-ideas svg {
+  transition: rotate 0.5s;
+}
+.more-ideas:hover svg {
+  rotate: 145deg;
+}
+.chat-main .exa-chat .composer-wrap {
+  width: min(calc(100% - 28px), 810px);
+  padding-block: 9px max(24px, env(safe-area-inset-bottom));
+}
+.exa-chat .composer-wrap form.composer {
+  border-radius: 26px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  gap: 8px;
+  background: color-mix(in srgb, var(--card) 96%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--card));
+  box-shadow:
+    0 14px 40px -12px #113f392e,
+    0 2px 7px #10322c09;
+  transition:
+    border-color 0.3s,
+    box-shadow 0.3s;
+}
+.exa-chat .composer-wrap form.composer:focus-within {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--primary) 11%, transparent),
+    0 10px 30px #1531270c;
+}
+.exa-chat form.composer textarea {
+  order: -1;
+  flex: 1 0 100%;
+  padding-inline: 7px;
+  font-family: var(--display);
+}
+.exa-chat form.composer textarea::placeholder {
+  color: var(--muted-foreground);
+}
+.exa-chat form.composer .tool-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-inline: 12px;
+  border: 1px solid var(--border);
+  width: auto;
+  height: 35px;
+  min-height: 35px;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  max-width: 39%;
+}
+.exa-chat form.composer .tool-button > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.exa-chat form.composer .tool-button svg {
+  flex: none;
+  width: 16px;
+}
+.exa-chat form.composer .tool-button:hover,
+.exa-chat form.composer .tool-button[aria-pressed="true"] {
+  background: var(--secondary);
+  color: var(--primary);
+  border-color: var(--input);
+}
+.exa-chat form.composer .send-button {
+  margin-inline-start: auto;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  transition:
+    transform 0.28s,
+    opacity 0.28s;
+}
+.exa-chat form.composer .send-button:disabled {
+  opacity: 0.53;
+}
+.exa-chat form.composer .send-button:hover:not(:disabled) {
+  transform: scale(1.07);
+}
+.exa-chat .attached-context {
+  background: var(--card);
+  border: 1px solid var(--input);
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 22px;
+  color: var(--primary);
+  font-weight: 700;
+  padding: 5px 8px 5px 13px;
+}
+.exa-chat .attached-context bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.exa-chat .attached-context button,
+.ask-reuse {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--muted-foreground);
+  border-radius: 50%;
+}
+.ask-reuse:hover,
+.exa-chat .attached-context button:hover {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+.ask-latest {
+  position: absolute;
+  left: 50%;
+  translate: -50% -100%;
+  top: -3px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--input);
+  background: var(--card);
+  box-shadow: 0 6px 16px #102c2822;
+  color: var(--primary);
+}
+.exa-chat .chat-turns,
+.exa-chat .chat-loading {
+  width: min(100%, 775px);
+}
+.ask-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.exa-chat .ask-row .user-message {
+  margin: 0;
+  background: var(--secondary);
+  color: var(--foreground);
+  line-height: 1.65;
+}
+.exa-chat .chat-turn .assistant-message {
+  padding-block: 15px 8px;
+  border-bottom: 0;
+}
+.exa-chat .chat-turn .assistant-label .exa-ai {
+  width: 31px;
+  height: 31px;
+}
+.exa-chat .chat-turn .assistant-label bdi {
+  color: var(--primary);
+}
+.exa-chat .citation-tags button {
+  padding: 4px 10px 4px 5px;
+  border-radius: 22px;
+  font-size: 12px;
+  background: var(--secondary);
+  color: var(--primary);
+  border: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+.exa-chat .citation-tags button:hover {
+  border-color: var(--primary);
+}
+.exa-chat .citation-tags button sup {
+  position: static;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-radius: 50%;
+  font: 600 11px/1 var(--display);
+}
+.exa-chat .source-fold {
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  padding-inline: 14px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  margin: 10px 0;
+}
+.exa-chat .source-fold summary {
+  min-height: 46px;
+  color: var(--primary);
+}
+.exa-chat .source-fold summary:after {
+  margin-inline-start: auto;
+  margin-inline-end: 5px;
+}
+.exa-chat .source-fold[open] {
+  padding-bottom: 12px;
+}
+.exa-chat .answer-actions button {
+  border-radius: 30px;
+  min-height: 36px;
+  min-width: 36px;
+  justify-content: center;
+}
+.exa-chat .answer-actions button:hover {
+  background: var(--secondary);
+}
+.exa-chat .chat-turn .followups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0;
+}
+.exa-chat .chat-turn .followups button {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 9px 13px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.exa-chat .chat-turn .followups button:hover {
+  border-color: var(--primary);
+}
+.chat-history-item {
+  padding: 6px;
+  border-radius: 13px;
+}
+.chat-history-item:hover,
+.chat-history-item:has([aria-current="true"]) {
+  background: var(--secondary);
+}
+.chat-history-item small {
+  display: block;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+}
+.chat-reference[data-slot="dialog-content"] {
+  background: var(--card);
+  color: var(--foreground);
+  width: min(490px, calc(100% - 26px));
+  max-height: 90dvh;
+  overflow: auto;
+  border-radius: 26px;
+  padding: 24px;
+  gap: 20px;
+}
+.chat-reference [data-slot="dialog-title"] {
+  font-size: 18px;
+  color: var(--primary);
+  justify-content: start;
+  padding-inline-end: 26px;
+  line-height: 1.6;
+}
+.chat-reference:dir(rtl) [data-slot="dialog-close"] {
+  left: 16px;
+  right: auto;
+}
+.ref-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 28%);
+  gap: 12px;
+}
+.ref-fields label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.ref-fields select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 16px;
+  padding: 10px 6px;
+  min-height: 48px;
+  border-radius: 13px;
+}
+.ref-text {
+  overflow-wrap: anywhere;
+  line-height: 1.85;
+}
+.ref-text p[lang="ar"] {
+  font: 400 25px/2 var(--arabic-font, serif);
+  margin-bottom: 12px;
+}
+.ref-text a {
+  font-size: 13px;
+  color: var(--primary);
+  margin-top: 12px;
+}
+.chat-reference .ref-attach {
+  border-radius: 40px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.exa-chat .chat-loading {
+  font: 650 14px/1.6 var(--display);
+  color: var(--primary);
+  gap: 12px;
+}
+.thinking-wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+}
+.thinking-wave i {
+  display: block;
+  width: 3px;
+  height: 13px;
+  background: currentColor;
+  border-radius: 5px;
+  transform: scaleY(0.5);
+}
+.thinking-wave i:nth-child(2n) {
+  height: 19px;
+}
+@media (max-width: 760px) {
+  .chat-main .exa-chat .chat-toolbar {
+    margin-top: 5px;
+    padding-inline: 6px;
+  }
+  .chat-main .exa-chat .composer-wrap {
+    padding-block: 6px 9px;
+    width: calc(100% - 22px);
+  }
+  .exa-chat .composer-wrap form.composer {
+    padding: 8px 10px;
+    gap: 5px;
+    border-radius: 22px;
+  }
+  .exa-chat form.composer .tool-button {
+    height: 34px;
+    min-height: 34px;
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+  .exa-chat form.composer .send-button {
+    height: 36px;
+    width: 36px;
+    min-height: 36px;
+  }
+  .exa-halo {
+    width: 124px;
+    height: 96px;
+    margin-bottom: 10px;
+  }
+  .exa-halo .exa-ai {
+    width: 56px;
+    height: 56px;
+  }
+  .idea-cards {
+    grid-template-columns: 1fr;
+    margin: 22px auto 6px;
+    gap: 8px;
+    max-width: 430px;
+  }
+  .idea-cards button {
+    display: flex;
+    gap: 12px;
+    padding: 10px 13px;
+    border-radius: 17px;
+  }
+  .idea-cards button strong,
+  .idea-cards button:dir(rtl) strong {
+    font-size: 14px;
+  }
+  .idea-cards button > svg {
+    margin-inline-start: auto;
+    flex: none;
+  }
+  .idea-cards button > span {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 11px;
+  }
+  .exa-chat::after {
+    background-position: 72% 84%;
+  }
+  .exa-chat .answer-actions {
+    gap: 1px;
+  }
+}
+@media (max-width: 400px) {
+  .exa-chat form.composer .tool-button:not(.ref-open) span {
+    display: none;
+  }
+  .exa-chat form.composer .tool-button:not(.ref-open) {
+    width: 36px;
+    padding: 0;
+  }
+}
+@media (max-height: 700px) {
+  .exa-halo {
+    width: 92px;
+    height: 72px;
+    margin-bottom: 6px;
+  }
+  .exa-halo .exa-ai {
+    height: 42px;
+    width: 42px;
+  }
+  .idea-cards {
+    margin-top: 15px;
+  }
+  .idea-cards button {
+    padding-block: 8px;
+  }
+}
+.typing-small .exa-chat .composer-wrap form.composer {
+  flex-wrap: nowrap;
+  padding: 5px;
+  gap: 3px;
+}
+.typing-small .exa-chat form.composer .tool-button {
+  width: 34px;
+  padding: 0;
+  border: 0;
+}
+.typing-small .exa-chat form.composer .tool-button span {
+  display: none;
+}
+.typing-small .exa-chat form.composer textarea {
+  order: 0;
+  flex: 1;
+  min-width: 0;
+  padding: 2px;
+}
+@keyframes exa-settle {
+  from {
+    transform: translateY(11px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes exa-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@keyframes exa-rotate {
+  to {
+    transform: rotate(90deg);
+  }
+}
+@keyframes exa-sheen {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exa-halo svg g {
+    animation: exa-rotate 22s linear infinite;
+  }
+  .exa-halo .exa-ai,
+  .exa-intro h1,
+  .idea-cards button,
+  .exa-chat .answer-claim,
+  .exa-chat .citation-tags button,
+  .exa-chat .composer-wrap,
+  .ask-latest,
+  .exa-chat .attached-context {
+    animation: exa-settle 0.46s var(--ease) backwards;
+  }
+  .idea-cards button:nth-child(2) {
+    animation-delay: 0.07s;
+  }
+  .idea-cards button:nth-child(3) {
+    animation-delay: 0.14s;
+  }
+  .thinking-wave i {
+    animation: exa-pulse 1.1s ease-in-out infinite;
+  }
+  .thinking-wave i:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .thinking-wave i:nth-child(3) {
+    animation-delay: 0.24s;
+  }
+  .thinking-wave i:nth-child(4) {
+    animation-delay: 0.36s;
+  }
+  .thinking-wave i:nth-child(5) {
+    animation-delay: 0.48s;
+  }
+  .thinking-text {
+    background: linear-gradient(
+        105deg,
+        var(--primary) 37%,
+        var(--muted-foreground) 47%,
+        var(--primary) 55%
+      )
+      0 0/200% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: exa-sheen 2s linear infinite;
+  }
+}
+.exa-chat form.composer .tool-button[data-special="true"] {
+  border-color: var(--input);
+  background: var(--secondary);
+  color: var(--primary);
+}
+@media (min-width: 761px) {
+  .idea-cards button {
+    grid-template-rows: 36px 1fr;
+  }
+}
+@media (max-width: 510px) {
+  .exa-chat form.composer .tool-button.mode-open {
+    max-width: 28%;
+  }
+}
+@media (max-width: 400px) {
+  .exa-chat form.composer .tool-button.mode-open {
+    max-width: 36px;
+  }
+}
+@media (forced-colors: active) {
+  .thinking-text {
+    color: CanvasText;
+  }
+}

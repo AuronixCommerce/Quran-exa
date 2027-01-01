@@ -237,6 +237,14 @@ export default async function Page({ params, searchParams }: Props) {
     const context = query.context ? await library.source(query.context) : null;
     content = (
       <Chat
+        chapters={surahIndex.map(
+          ({ id, name, transliteration, total_verses }) => ({
+            id,
+            name,
+            transliteration,
+            total_verses,
+          }),
+        )}
         key={query.context || query.q || "ask"}
         initialQuestion={(query.q || "").slice(0, 1800)}
         context={context}
