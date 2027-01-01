@@ -1,4 +1,5 @@
 "use client";
+import { Picker } from "./picker";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -104,7 +105,9 @@ export function Practice({
         className="practice-window"
         ref={modal}
         aria-label={title}
-        onClose={close}
+        onClose={(e) => {
+          if (e.target === e.currentTarget) close();
+        }}
         onKeyDown={(e) => {
           if ((e.target as HTMLElement).matches("select,input")) return;
           if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -139,18 +142,15 @@ export function Practice({
               <ChevronLeft />
             </button>
             <div>
-              <bdi>{sourceLabel(verse, locale)}</bdi>
-              <select
-                aria-label={t("Choose ayah", "آیت منتخب کریں", "اختر الآية")}
+              <Picker
                 value={number}
-                onChange={(e) => change(+e.target.value)}
-              >
-                {verses.map((v, i) => (
-                  <option value={i + 1} key={v.id}>
-                    {sourceLabel(v, locale)}
-                  </option>
-                ))}
-              </select>
+                change={change}
+                label={t("Choose ayah", "آیت منتخب کریں", "اختر الآية")}
+                items={verses.map((v, i) => ({
+                  id: i + 1,
+                  label: sourceLabel(v, locale),
+                }))}
+              />{" "}
             </div>
             <button
               disabled={number === verses.length}
@@ -238,23 +238,18 @@ export function Practice({
             />
           )}
           <div className="practice-controls">
-            <label>
+            <div className="pick-speed">
               <Repeat size={16} />
-              <select
-                aria-label={t("Repeat ayah", "آیت دہرائیں", "تكرار الآية")}
+              <Picker
                 value={repeat}
-                onChange={(e) => {
-                  setRepeat(+e.target.value);
+                label={t("Repeat ayah", "آیت دہرائیں", "تكرار الآية")}
+                items={[1, 3, 5, 10].map((n) => ({ id: n, label: n + "×" }))}
+                change={(n) => {
+                  setRepeat(n);
                   setRound(1);
                 }}
-              >
-                {[1, 3, 5, 10].map((v) => (
-                  <option value={v} key={v}>
-                    {v}×
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
             <button
               aria-label={playLabel}
               className="practice-play"
@@ -262,27 +257,20 @@ export function Practice({
             >
               {playing ? <Pause size={21} /> : <Play size={21} />}
             </button>
-            <label>
-              <select
-                aria-label={t(
-                  "Playback speed",
-                  "تلاوت کی رفتار",
-                  "سرعة التلاوة",
-                )}
+            <div className="pick-speed">
+              <Picker
                 value={speed}
-                onChange={(e) => {
-                  setSpeed(+e.target.value);
-                  if (player.current)
-                    player.current.playbackRate = +e.target.value;
+                label={t("Playback speed", "تلاوت کی رفتار", "سرعة التلاوة")}
+                items={[0.75, 1, 1.25, 1.5].map((n) => ({
+                  id: n,
+                  label: n + "×",
+                }))}
+                change={(n) => {
+                  setSpeed(n);
+                  if (player.current) player.current.playbackRate = n;
                 }}
-              >
-                {[0.75, 1, 1.25, 1.5].map((v) => (
-                  <option value={v} key={v}>
-                    {v}×
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
           </div>
           <small aria-live="polite">
             {error

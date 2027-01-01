@@ -41,7 +41,7 @@ export function Home({
   day: number;
   popular: PopularSurah[];
 }) {
-  const { locale, d, prefs, items } = useQ();
+  const { locale, d, prefs, setPrefs, items } = useQ();
   const router = useRouter();
   const [offset, setOffset] = useState(0);
   const daily = reflections[(day + offset) % reflections.length];
@@ -173,6 +173,25 @@ export function Home({
           >
             {prefs.translation === "ur" ? daily.ur : daily.en}
           </p>
+          {daily.ur && (
+            <div
+              className="edition-switch"
+              role="group"
+              aria-label={d.translation}
+            >
+              {(["en", "ur"] as const).map((code) => (
+                <button
+                  key={code}
+                  lang={code}
+                  type="button"
+                  aria-pressed={code === prefs.translation}
+                  onClick={() => setPrefs({ ...prefs, translation: code })}
+                >
+                  {code === "ur" ? "اردو" : "English"}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="reflection-footer">
             <Link
               className="text-link"

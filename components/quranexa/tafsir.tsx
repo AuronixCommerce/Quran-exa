@@ -1,22 +1,24 @@
 "use client";
-import { sourceLabel, collectionLabel } from "@/lib/quranexa/labels";
+import { sourceLabel } from "@/lib/quranexa/labels";
 import { useState, useEffect } from "react";
-import { LoaderCircle, BookOpen, Sparkles } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useQ } from "./context";
-import { Choice, PageHead } from "./controls";
+
 import { Source } from "@/lib/quranexa/types";
 export function TafsirPanel({ surah, ayah }: { surah: number; ayah: number }) {
   const { locale, d, prefs } = useQ();
-  const [language, setLanguage] = useState(
+  const [attempt, retry] = useState(0);
+  const [language, setLanguage] = useState<"en" | "ur" | "ar">(
       locale === "ar" ? "ar" : prefs.translation,
     ),
     [sources, setSources] = useState<Source[]>([]),
-    [loading, setLoading] = useState(false),
+    [loading, setLoading] = useState(true),
     [error, setError] = useState("");
   useEffect(() => {
     const abort = new AbortController();
     setLoading(true);
+    setSources([]);
     setError("");
     fetch(`/api/tafsir?surah=${surah}&ayah=${ayah}&language=${language}`, {
       signal: abort.signal,
@@ -25,49 +27,58 @@ export function TafsirPanel({ surah, ayah }: { surah: number; ayah: number }) {
         if (!r.ok) throw Error();
         return r.json();
       })
-      .then((data) => setSources(data.sources))
-      .catch((e) => {
-        if (e.name !== "AbortError") setError(d.tryAgain);
+      .then((data) => {
+        if (!abort.signal.aborted) {
+          if (!data.sources?.length) throw Error();
+          setSources(data.sources);
+        }
       })
-      .finally(() => setLoading(false));
+      .catch((e) => {
+        if (!abort.signal.aborted) setError(d.tryAgain);
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setLoading(false);
+      });
     return () => abort.abort();
-  }, [surah, ayah, language]);
+  }, [surah, ayah, language, attempt, d.tryAgain]);
   return (
     <div className="tafsir-panel">
-      <Choice
-        label={d.translation}
-        value={language}
-        onChange={setLanguage}
-        options={[
-          {
-            value: "en",
-            label:
-              locale === "en"
-                ? "English · Ibn Kathir"
-                : locale === "ur"
-                  ? "انگریزی · ابن کثیر"
-                  : "الإنجليزية · ابن كثير",
-          },
-          { value: "ur", label: "اردو · ابن کثیر" },
-          {
-            value: "ar",
-            label: locale === "ur" ? "عربی · تفسیر میسر" : "العربية · الميسر",
-          },
-        ]}
-      />
+      <div className="edition-switch" role="group" aria-label={d.tafsir}>
+        {(["en", "ur", "ar"] as const).map((code) => (
+          <button
+            key={code}
+            type="button"
+            lang={code}
+            aria-pressed={code === language}
+            onClick={() => setLanguage(code)}
+          >
+            {code === "ur" ? "اردو" : code === "en" ? "English" : "العربية"}
+          </button>
+        ))}
+      </div>
       {loading ? (
         <div className="empty-state">
           <LoaderCircle className="spin" />
           {d.loading}
         </div>
       ) : error ? (
-        <p className="notice">{error}</p>
+        <div className="notice">
+          <p>{d.noEvidence}</p>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => retry((v) => v + 1)}
+          >
+            {error}
+          </button>
+        </div>
       ) : (
         sources.map((s) => (
           <div key={s.id}>
             <h3>{sourceLabel(s, locale)}</h3>
             <p
               className="tafsir-body"
+              translate="no"
               lang={language}
               dir={language === "en" ? "ltr" : "rtl"}
             >
@@ -92,9 +103,6 @@ export function TafsirPanel({ surah, ayah }: { surah: number; ayah: number }) {
             </div>
           </div>
         ))
-      )}
-      {!loading && !error && !sources.length && (
-        <p className="notice">{d.noEvidence}</p>
       )}
     </div>
   );

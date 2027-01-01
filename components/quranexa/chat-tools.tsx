@@ -1,4 +1,5 @@
 "use client";
+import { Picker, numbers } from "./picker";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -250,38 +251,37 @@ export function ChatReference({
         </DialogTitle>
         {choose ? (
           <div className="ref-fields">
-            <label>
-              {t("Surah", "سورت", "السورة")}
-              <select
+            <div className="picker-field">
+              <small>{t("Surah", "سورت", "السورة")}</small>
+              <Picker
+                label={t("Surah", "سورت", "السورة")}
                 value={chapter.id}
-                onChange={(e) => {
-                  setChapter(
-                    index.find((s) => s.id === Number(e.target.value)) ||
-                      index[0],
-                  );
+                change={(n) => {
+                  setChapter(index.find((s) => s.id === n) || index[0]);
                   setAyah(1);
                 }}
-              >
-                {index.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.id} · {locale === "en" ? s.transliteration : s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t("Ayah", "آیت", "الآية")}
-              <select
+                items={index.map((s) => ({
+                  id: s.id,
+                  label:
+                    s.id.toLocaleString(locale) +
+                    " · " +
+                    (locale === "en" ? s.transliteration : s.name),
+                  alias: s.name + " " + s.transliteration,
+                }))}
+              />
+            </div>
+            <div className="picker-field">
+              <small>{t("Ayah", "آیت", "الآية")}</small>
+              <Picker
+                grid
+                label={t("Ayah", "آیت", "الآية")}
                 value={ayah}
-                onChange={(e) => setAyah(Number(e.target.value))}
-              >
-                {Array.from({ length: chapter.total_verses }, (_, i) => (
-                  <option key={i} value={i + 1}>
-                    {(i + 1).toLocaleString(locale)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                items={numbers(chapter.total_verses, locale)}
+                change={(n) => {
+                  setAyah(n);
+                }}
+              />
+            </div>{" "}
           </div>
         ) : (
           <div className="ref-text">

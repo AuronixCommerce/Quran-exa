@@ -26,6 +26,15 @@ import {
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
 import { useQ } from "./context";
+import {
+  Search,
+  ArrowUpRight,
+  BookOpen,
+  MessagesSquare,
+  ArrowDownUp,
+} from "lucide-react";
+import { useWords } from "./journey";
+import { cleanSearch } from "./picker";
 import { PageHead, Choice } from "./controls";
 import { SourceCard } from "./passages";
 import { languageOptions } from "@/lib/quranexa/i18n";
@@ -52,14 +61,100 @@ export function DeleteButton({ id }: { id: string }) {
 }
 export function SavedPage({ kind }: { kind: "bookmark" | "history" }) {
   const { locale, d, items, signedIn, ready } = useQ();
-  const rows = items.filter((x) => x.kind === kind),
-    feature = kind === "bookmark" ? d.bookmarks : d.history;
+  const t = useWords();
+  const [query, setQuery] = useState(""),
+    [filter, setFilter] = useState("all"),
+    [oldest, setOldest] = useState(false);
+  const all = items.filter((x) => x.kind === kind);
+  const kinds = [
+    ["all", d.all],
+    ["quran", d.quran],
+    ["dua", d.duas],
+    ["hadith", d.hadith],
+    ["tafsir", d.tafsir],
+    ["kalma", d.kalmas],
+  ];
+  const rows = all
+    .filter(
+      (r) =>
+        (filter === "all" || r.value.kind === filter) &&
+        (!query ||
+          cleanSearch(
+            [
+              r.value.title,
+              r.value.arabic,
+              r.value.en,
+              r.value.ur,
+              r.value.surah + ":" + r.value.ayah,
+            ].join(" "),
+          ).includes(cleanSearch(query))),
+    )
+    .sort((a, b) => (oldest ? 1 : -1) * (a.updatedAt - b.updatedAt));
+  const feature = kind === "bookmark" ? d.bookmarks : d.history;
   return (
-    <>
-      <PageHead
-        title={feature}
-        description={kind === "bookmark" ? d.emptyBookmarks : d.emptyHistory}
-      />
+    <section className="vault">
+      <div className="vault-head">
+        <p>
+          <Bookmark size={18} />
+          {t("My library", "میری لائبریری", "مكتبتي")}
+        </p>
+        <h1>{feature}</h1>
+        <div className="vault-links">
+          <Link
+            aria-current={kind === "bookmark" ? "page" : undefined}
+            href={`/${locale}/bookmarks`}
+          >
+            {d.bookmarks}
+          </Link>
+          <Link
+            aria-current={kind === "history" ? "page" : undefined}
+            href={`/${locale}/history`}
+          >
+            {d.history}
+          </Link>
+        </div>
+      </div>
+      {signedIn && !!all.length && (
+        <div className="vault-tools">
+          <div className="vault-input">
+            <Search size={19} />
+            <input
+              dir="auto"
+              aria-label={d.search}
+              placeholder={d.search}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <button className="order-chip" onClick={() => setOldest((v) => !v)}>
+            <ArrowDownUp size={15} />
+            {oldest
+              ? t("Oldest", "پرانے", "الأقدم")
+              : t("Newest", "تازہ ترین", "الأحدث")}
+          </button>
+          {kind === "bookmark" && (
+            <div className="vault-links">
+              {kinds
+                .filter(
+                  ([k]) => k === "all" || all.some((a) => a.value.kind === k),
+                )
+                .map(([k, l]) => (
+                  <button
+                    key={k}
+                    aria-pressed={filter === k}
+                    onClick={() => setFilter(k)}
+                  >
+                    {l} ·{" "}
+                    {
+                      all.filter((a) => k === "all" || a.value.kind === k)
+                        .length
+                    }
+                  </button>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
       {!ready ? (
         <div className="empty-state">
           <LoaderCircle className="spin" />
@@ -70,7 +165,18 @@ export function SavedPage({ kind }: { kind: "bookmark" | "history" }) {
       ) : !rows.length ? (
         <div className="empty-state">
           <Bookmark size={32} />
-          <p>{d.emptySub}</p>
+          <p>{all.length ? d.noResults : d.emptySub}</p>
+          {!!all.length && (
+            <button
+              className="text-link"
+              onClick={() => {
+                setFilter("all");
+                setQuery("");
+              }}
+            >
+              {d.all}
+            </button>
+          )}
           <Link className="button primary" href={`/${locale}/quran`}>
             {d.read}
           </Link>
@@ -99,7 +205,7 @@ export function SavedPage({ kind }: { kind: "bookmark" | "history" }) {
           )}
         </div>
       )}
-    </>
+    </section>
   );
 }
 export function SignIn({ feature }: { feature?: string } = {}) {
@@ -163,10 +269,21 @@ export function SettingsPage({ account = false }: { account?: boolean }) {
     profilePhoto,
     logout,
     saveProfilePicture,
+    items,
+    ready,
   } = useQ();
   const [saving, setSaving] = useState(false),
     [photoBusy, setPhotoBusy] = useState(false);
   const opts = languageOptions(locale);
+  const t = useWords();
+  const recent = items
+    .filter((i) => i.kind === "history")
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const shortcuts = [
+    { url: "bookmarks", label: d.bookmarks, kind: "bookmark", icon: Bookmark },
+    { url: "history", label: d.history, kind: "history", icon: History },
+    { url: "ask", label: d.chats, kind: "chat", icon: MessagesSquare },
+  ];
   async function photo(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -200,12 +317,23 @@ export function SettingsPage({ account = false }: { account?: boolean }) {
       e.target.value = "";
     }
   }
+  if (account && !ready)
+    return (
+      <div className="empty-state">
+        <LoaderCircle className="spin" />
+        {d.loading}
+      </div>
+    );
   return (
-    <>
-      <PageHead
-        title={account ? d.account : d.settings}
-        description={account ? d.accountNote : d.sourcePrivacy}
-      />
+    <section className="my-space">
+      <div className="space-title">
+        <p>{d.brand}</p>
+        <h1>{account ? d.account : d.settings}</h1>
+        <Link href={`/${locale}/${account ? "settings" : "profile"}`}>
+          {account ? <Settings2 size={18} /> : <UserRound size={18} />}
+          {account ? d.settings : d.account}
+        </Link>
+      </div>
       {account && !signedIn ? (
         <SignIn />
       ) : (
@@ -217,7 +345,7 @@ export function SettingsPage({ account = false }: { account?: boolean }) {
                   <img
                     className="profile-avatar-img"
                     src={profilePhoto}
-                    alt="Profile"
+                    alt={d.account}
                   />
                 ) : (
                   <span className="profile-avatar">
@@ -259,12 +387,53 @@ export function SettingsPage({ account = false }: { account?: boolean }) {
                 </label>
                 <small>
                   {locale === "ur"
-                    ? "چھ میگا بائٹ سے بڑی تصویر کا حجم خود بخود کم ہو جاتا ہے۔ تمام تصاویر کو ذخیرہ کرنے کے لیے موزوں بنایا جاتا ہے۔"
-                    : "Images over 6 MB are compressed automatically; all profile images are optimized further for RTDB storage."}
+                    ? "تصویر کا حجم خود بخود کم ہو جاتا ہے۔"
+                    : "Photos are resized automatically."}
                 </small>
               </div>
+              <div className="profile-links">
+                {shortcuts.map(({ url, label, kind, icon: Icon }) => (
+                  <Link href={`/${locale}/${url}`} key={kind}>
+                    <Icon size={19} />
+                    <b>
+                      {items
+                        .filter((i) => i.kind === kind)
+                        .length.toLocaleString(locale)}
+                    </b>
+                    <span>{label}</span>
+                  </Link>
+                ))}
+              </div>
+              {recent?.value?.url && (
+                <Link
+                  className="resume-line"
+                  href={`/${locale}${recent.value.url}`}
+                >
+                  <BookOpen size={18} />
+                  <span>
+                    {t(
+                      "Continue reading",
+                      "مطالعہ جاری رکھیں",
+                      "متابعة القراءة",
+                    )}
+                  </span>
+                  <bdi>
+                    {recent.value.surah
+                      ? sourceLabel(recent.value, locale)
+                      : recent.value.title}
+                  </bdi>
+                  <ArrowUpRight size={17} />
+                </Link>
+              )}
             </>
           )}
+          <h2 className="pref-section">
+            {t(
+              "Personal details & languages",
+              "ذاتی معلومات اور زبانیں",
+              "الملف واللغات",
+            )}
+          </h2>
           <div className="setting-row">
             <label htmlFor="profile-name">{d.name}</label>
             <input
@@ -281,7 +450,7 @@ export function SettingsPage({ account = false }: { account?: boolean }) {
               value={locale}
               options={opts}
               onChange={(v) => {
-                window.location.href = `/${v}/settings`;
+                window.location.href = `/${v}/${account ? "profile" : "settings"}`;
               }}
             />
           </div>
@@ -303,6 +472,13 @@ export function SettingsPage({ account = false }: { account?: boolean }) {
               onChange={(v) => setPrefs({ ...prefs, aiLanguage: v as any })}
             />
           </div>
+          <h2 className="pref-section">
+            {t(
+              "Reading & appearance",
+              "مطالعہ اور ظاہری شکل",
+              "القراءة والمظهر",
+            )}
+          </h2>
           <div className="setting-row">
             <label>
               {d.font}{" "}
@@ -383,6 +559,6 @@ export function SettingsPage({ account = false }: { account?: boolean }) {
           </div>
         </div>
       )}
-    </>
+    </section>
   );
 }

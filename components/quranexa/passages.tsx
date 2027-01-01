@@ -40,23 +40,34 @@ export function SourceCard({
   const href = source.url.startsWith("/")
     ? `/${locale}${source.url}`
     : source.url;
+  const [compare, setCompare] = useState(false);
+  const commentary = source.kind === "tafsir";
   const textLanguage =
-    source.textLanguage || (prefs.translation === "ur" ? "ur" : "en");
+    source.textLanguage ||
+    (prefs.translation === "ur" && source.ur
+      ? "ur"
+      : source.en
+        ? "en"
+        : source.ur
+          ? "ur"
+          : "ar");
   const selectedTranslation =
-    prefs.translation === "ur" ? source.ur || "" : source.en;
-  const translator =
-    locale === "ur"
-      ? prefs.translation === "ur"
-        ? "ابوالاعلیٰ مودودی"
-        : "صحیح انٹرنیشنل"
-      : prefs.translation === "ur"
-        ? "Abul A’la Maududi"
-        : "Saheeh International";
+    textLanguage === "ur"
+      ? source.ur
+      : textLanguage === "ar"
+        ? source.arabic
+        : source.en;
+  const other = textLanguage === "ur" ? "en" : "ur";
+  const by = (lang: string) =>
+    lang === "ur" ? "ابوالاعلیٰ مودودی" : "Saheeh International";
   const passage = [
-    source.arabic,
+    textLanguage !== "ar" && source.arabic,
     selectedTranslation,
+    compare && source[other],
     sourceLabel(source, locale),
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   async function copy() {
     try {
       await navigator.clipboard.writeText(passage);
@@ -109,25 +120,31 @@ export function SourceCard({
           {source.sajdah ? " · ۩" : ""}
         </span>
       </div>
-      {!compact && source.arabic && prefs.readingMode !== "translation" && (
-        <p
-          className="arabic-text"
-          dir="rtl"
-          lang="ar"
-          translate="no"
-          style={{
-            fontSize: prefs.fontSize,
-            fontFamily:
-              prefs.arabicFont === "serif"
-                ? "var(--arabic-font)"
-                : "var(--native-font)",
-          }}
-        >
-          {source.arabic}
-          {source.kind === "quran" && <span className="ayah-end"> ۞ </span>}
-        </p>
-      )}
-      {prefs.readingMode !== "arabic" && (
+      {!compact &&
+        source.arabic &&
+        textLanguage !== "ar" &&
+        prefs.readingMode !== "translation" && (
+          <p
+            className="arabic-text"
+            dir="rtl"
+            lang="ar"
+            translate="no"
+            style={{
+              fontSize: prefs.fontSize,
+              fontFamily:
+                prefs.arabicFont === "serif"
+                  ? "var(--arabic-font)"
+                  : "var(--native-font)",
+            }}
+          >
+            {source.arabic}
+            {source.kind === "quran" && <span className="ayah-end"> ۞ </span>}
+          </p>
+        )}
+      {(commentary ||
+        compact ||
+        textLanguage === "ar" ||
+        prefs.readingMode !== "arabic") && (
         <>
           <p
             className="translation-text"
@@ -136,32 +153,61 @@ export function SourceCard({
             dir={textLanguage === "en" ? "ltr" : "rtl"}
             lang={textLanguage}
           >
-            {source.textLanguage === "ar"
-              ? source.arabic
-              : source.textLanguage === "ur"
-                ? source.ur
-                : selectedTranslation}
+            {selectedTranslation}
           </p>
           {source.kind === "quran" && !compact && (
-            <p className="grade-line">
-              {locale === "ur" ? "موجودہ ترجمہ" : "Current translation"} ·{" "}
-              {translator}
-            </p>
+            <>
+              <div className="translation-note">
+                <bdi className="grade-line">{by(textLanguage)}</bdi>
+                {source[other] && (
+                  <button
+                    type="button"
+                    aria-pressed={compare}
+                    onClick={() => setCompare(!compare)}
+                  >
+                    {compare ? "− " : "+ "}
+                    <span lang={other}>
+                      {other === "ur" ? "اردو" : "English"}
+                    </span>
+                  </button>
+                )}
+              </div>
+              {compare && source[other] && (
+                <div
+                  className="parallel-verse"
+                  dir={other === "ur" ? "rtl" : "ltr"}
+                  lang={other}
+                >
+                  <p
+                    translate="no"
+                    className="translation-text"
+                    style={{ fontSize: prefs.translationSize }}
+                  >
+                    {source[other]}
+                  </p>
+                  <bdi className="grade-line">{by(other)}</bdi>
+                </div>
+              )}
+            </>
           )}
         </>
       )}
       {source.narrator && locale === "en" && (
         <p className="grade-line">{source.narrator}</p>
       )}
-      {prefs.translation === "ur" && !source.ur && source.en && (
-        <p className="grade-line">
-          {locale === "ur"
-            ? "اس ماخذ کا اردو ترجمہ دستیاب نہیں۔"
-            : locale === "ar"
-              ? "لا تتوفر ترجمة أردية لهذا المصدر."
-              : "Urdu is not supplied for this source. Choose English to read the supplied translation."}
-        </p>
-      )}
+      {!commentary &&
+        prefs.readingMode !== "arabic" &&
+        prefs.translation === "ur" &&
+        !source.ur &&
+        source.en && (
+          <p className="grade-line">
+            {locale === "ur"
+              ? "اس ماخذ کا اردو ترجمہ دستیاب نہیں۔"
+              : locale === "ar"
+                ? "لا تتوفر ترجمة أردية لهذا المصدر."
+                : "Only an English translation is available for this source."}
+          </p>
+        )}
       {source.excerpt && (
         <Link className="text-link" href={href}>
           {locale === "en"
@@ -245,7 +291,10 @@ export function SourceCard({
         </div>
       </div>
       <Dialog open={!!modal} onOpenChange={() => setModal("")}>
-        <DialogContent className="tafsir-dialog">
+        <DialogContent
+          className="tafsir-dialog"
+          dir={locale === "en" ? "ltr" : "rtl"}
+        >
           <DialogHeader>
             <DialogTitle>{d.tafsir}</DialogTitle>
             <DialogDescription>{sourceLabel(source, locale)}</DialogDescription>

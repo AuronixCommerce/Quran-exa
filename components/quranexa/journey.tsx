@@ -1,10 +1,10 @@
 "use client";
+import { Picker, numbers } from "./picker";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Bookmark,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -166,39 +166,36 @@ export function VerseJump({ index }: { index: Omit<Surah, "verses">[] }) {
           {t("Go to a verse", "براہ راست آیت پر جائیں", "انتقل إلى آية")}
         </strong>
       </div>
-      <label>
-        <span>{name}</span>
-        <select
-          aria-label={name}
+      <div className="picker-field">
+        <small>{name}</small>
+        <Picker
+          label={name}
           value={chapter.id}
-          onChange={(e) => setChoice({ chapter: +e.target.value, verse: 1 })}
-        >
-          {index.map((s) => (
-            <option value={s.id} key={s.id}>
-              {s.id.toLocaleString(locale)} ·{" "}
-              {locale === "en" ? s.transliteration : s.name}
-            </option>
-          ))}
-        </select>
-        <ChevronDown size={16} />
-      </label>
-      <label>
-        <span>{ayah}</span>
-        <select
-          aria-label={ayah}
+          change={(n) => {
+            setChoice({ chapter: n, verse: 1 });
+          }}
+          items={index.map((s) => ({
+            id: s.id,
+            label:
+              s.id.toLocaleString(locale) +
+              " · " +
+              (locale === "en" ? s.transliteration : s.name),
+            alias: s.name + " " + s.transliteration,
+          }))}
+        />
+      </div>
+      <div className="picker-field">
+        <small>{ayah}</small>
+        <Picker
+          grid
+          label={ayah}
           value={verse}
-          onChange={(e) =>
-            setChoice({ chapter: chapter.id, verse: +e.target.value })
-          }
-        >
-          {Array.from({ length: chapter.total_verses }, (_, i) => (
-            <option value={i + 1} key={i}>
-              {(i + 1).toLocaleString(locale)}
-            </option>
-          ))}
-        </select>
-        <ChevronDown size={16} />
-      </label>
+          items={numbers(chapter.total_verses, locale)}
+          change={(n) => {
+            setChoice({ chapter: chapter.id, verse: n });
+          }}
+        />
+      </div>{" "}
       <button
         className="jump-submit"
         aria-label={t("Open verse", "آیت کھولیں", "افتح الآية")}
