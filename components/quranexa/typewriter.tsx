@@ -1,5 +1,4 @@
 "use client";
-import { useState, useEffect } from "react";
 export function Typewriter({
   text,
   animate,
@@ -9,33 +8,23 @@ export function Typewriter({
   animate: boolean;
   delay?: number;
 }) {
-  const [count, setCount] = useState(animate ? 0 : text.length);
-  useEffect(() => {
-    if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setCount(text.length);
-      return;
-    }
-    let id = 0;
-    const start = performance.now() + Math.min(280, delay),
-      duration = Math.min(590, Math.max(140, text.length * 3));
-    function reveal(t: number) {
-      const distance = Math.min(1, Math.max(0, (t - start) / duration));
-      let end = Math.floor(distance * text.length);
-      if (end > 0 && /[\uD800-\uDBFF]/.test(text[end - 1])) end++;
-      if (/[\u0600-\u06ff]/.test(text)) {
-        while (end < text.length && end > 0 && !/\s/.test(text[end])) end++;
-      }
-      setCount(end);
-      if (distance < 1) id = requestAnimationFrame(reveal);
-    }
-    id = requestAnimationFrame(reveal);
-    return () => cancelAnimationFrame(id);
-  }, [text, animate, delay]);
+  if (!animate) return <>{text}</>;
+  // Reveal whole words together to preserve Arabic joining and diacritics.
+  const words = text.match(/\S+\s*/gu) ?? [text];
+  const interval = Math.min(46, 1750 / words.length);
   return (
     <>
-      <span aria-hidden="true">
-        {text.slice(0, count)}
-        {count < text.length && <span className="ink-dot" />}
+      <span aria-hidden="true" className="reply-ink">
+        {words.map((word, i) => (
+          <span
+            key={i}
+            style={{
+              animationDelay: Math.min(960, delay) + i * interval + "ms",
+            }}
+          >
+            {word}
+          </span>
+        ))}
       </span>
       <span className="sr-only">{text}</span>
     </>

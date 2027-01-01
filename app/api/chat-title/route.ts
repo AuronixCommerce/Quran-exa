@@ -1,3 +1,4 @@
+import { modelTitle, topicTitle } from "@/lib/quranexa/chat-name";
 import { complete } from "@/lib/quranexa/auronix";
 import { sameOrigin, fail } from "@/lib/quranexa/server";
 import { z } from "zod";
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
       : language === "ar"
         ? "اكتب عنوانًا عربيًا قصيرًا لهذه المحادثة، ست كلمات كحد أقصى، دون اقتباسات أو علامات إضافية."
         : "Write only a short chat title for this question, maximum six words, no quotation marks or extra punctuation.";
-  const short = question.slice(0, 54);
+  const short = topicTitle(question, language);
   try {
     const title = await complete({
       instruction,
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
       title: true,
     });
     return Response.json({
-      title: (title.length <= 65 && !/[<>{}\n]/.test(title) && title) || short,
+      title: modelTitle(title, question, language),
     });
   } catch {
     return Response.json({ title: short });

@@ -24,8 +24,6 @@ import {
 import { toast } from "sonner";
 import {
   auth as readerAuth,
-  earlierAuth,
-  hasReaderProject,
   firebaseReady,
   googleProvider,
 } from "@/lib/quranexa/firebase";
@@ -79,8 +77,7 @@ function authMessage(error: unknown, locale: string) {
 export function Login() {
   const { locale, d, signedIn, user } = useQ();
   const router = useRouter();
-  const [earlier, setEarlier] = useState(false);
-  const auth = earlier ? earlierAuth : readerAuth;
+  const auth = readerAuth;
   const tr = (en: string, ur: string, ar: string) =>
     locale === "ur" ? ur : locale === "ar" ? ar : en;
   const [mode, setMode] = useState<"login" | "signup">("login"),
@@ -91,6 +88,22 @@ export function Login() {
     [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+      return toast.error(
+        tr(
+          "Enter a valid email address.",
+          "درست ای میل درج کریں۔",
+          "أدخل بريدًا إلكترونيًا صالحًا.",
+        ),
+      );
+    if (!password || (mode === "signup" && password.length < 6))
+      return toast.error(
+        tr(
+          "Enter a password of at least 6 characters.",
+          "کم از کم چھ حروف کا خفیہ لفظ درج کریں۔",
+          "أدخل كلمة مرور من ستة أحرف على الأقل.",
+        ),
+      );
     if (!firebaseReady) return toast.error(authMessage(null, locale));
     setBusy(true);
     try {
@@ -151,7 +164,7 @@ export function Login() {
   }
   if (signedIn)
     return (
-      <section className="auth-shell">
+      <section className="auth-shell entry-shell">
         <div className="auth-card auth-success">
           <span className="auth-orb">
             <ShieldCheck />
@@ -159,6 +172,12 @@ export function Login() {
           <p className="eyebrow">{d.brand}</p>
           <h1>{locale === "ur" ? "آپ داخل ہیں" : "You’re signed in"}</h1>
           <p>{user?.email}</p>
+          <Link className="button secondary" href={`/${locale}/profile`}>
+            {d.account}
+          </Link>
+          <Link className="button secondary" href={`/${locale}/bookmarks`}>
+            {d.bookmarks}
+          </Link>
           <Link className="login-button" href={`/${locale}/ask`}>
             {d.ask}
             <ArrowRight size={18} />
@@ -167,26 +186,28 @@ export function Login() {
       </section>
     );
   return (
-    <section className="auth-shell">
+    <section className="auth-shell entry-shell">
       <div className="auth-visual">
         <div className="auth-brand">
           <span className="seal" aria-hidden="true" />
           <bdi>{d.brand}</bdi>
         </div>
-        <p className="eyebrow">Ask. Read. Understand.</p>
+        <p className="eyebrow">
+          {tr("Your library", "آپ کی لائبریری", "مكتبتك")}
+        </p>
         <h1>
           {locale === "ur"
             ? "قرآن کے ساتھ اپنا سفر محفوظ رکھیں۔"
             : locale === "ar"
               ? "رحلتك مع القرآن في مكان واحد."
-              : "Your Quran journey, beautifully connected."}
+              : "Pick up where you left off."}
         </h1>
         <p>
           {locale === "ur"
             ? "گفتگو، محفوظ آیات، مطالعے کی تاریخ اور ترجیحات اپنے کھاتے کے ساتھ ہم آہنگ کریں۔"
             : locale === "ar"
               ? "زامن المحادثات والمحفوظات وسجل القراءة والتفضيلات عبر أجهزتك."
-              : "Sync conversations, bookmarks, reading history and preferences across your Quran -EXA account."}
+              : "Keep your saved verses, reading history and conversations together across devices."}
         </p>
         <div className="auth-trust">
           <ShieldCheck />
@@ -219,68 +240,40 @@ export function Login() {
             </h2>
           </div>
         </div>
-        {hasReaderProject && (
-          <div className="library-selector">
-            <button
-              type="button"
-              disabled={busy}
-              aria-pressed={earlier}
-              onClick={() => {
-                setEarlier(!earlier);
-                setMode("login");
-                setPassword("");
-                setShow(false);
-              }}
-            >
-              <BookOpen size={16} />
-              {earlier
-                ? tr(
-                    "Return to Quran -EXA",
-                    "قرآن ایکسا پر واپس جائیں",
-                    "العودة إلى Quran -EXA",
-                  )
-                : tr(
-                    "Open an earlier account",
-                    "پرانے کھاتے میں داخل ہوں",
-                    "استخدام حساب سابق",
-                  )}
-              <ArrowRight size={15} />
-            </button>
-            {earlier && (
-              <p role="status">
-                {tr(
-                  "Sign in with your original method to access your earlier bookmarks and chats.",
-                  "اپنی پرانی گفتگو اور محفوظ آیات کے لیے پہلے والا طریقہ استعمال کریں۔",
-                  "استخدم طريقة الدخول السابقة للوصول إلى محادثاتك ومحفوظاتك.",
-                )}
-              </p>
-            )}
-          </div>
-        )}
-        {!earlier && (
-          <div className="auth-switch">
-            <button
-              className={mode === "login" ? "active" : ""}
-              onClick={() => setMode("login")}
-            >
-              {locale === "ur"
-                ? "داخل ہوں"
-                : locale === "ar"
-                  ? "تسجيل الدخول"
-                  : "Sign in"}
-            </button>
-            <button
-              className={mode === "signup" ? "active" : ""}
-              onClick={() => setMode("signup")}
-            >
-              {locale === "ur"
-                ? "کھاتا بنائیں"
-                : locale === "ar"
-                  ? "إنشاء حساب"
-                  : "Sign up"}
-            </button>
-          </div>
-        )}
+        <div className="auth-switch">
+          <button
+            className={mode === "login" ? "active" : ""}
+            aria-pressed={mode === "login"}
+            disabled={busy}
+            onClick={() => {
+              setMode("login");
+              setShow(false);
+              setPassword("");
+            }}
+          >
+            {locale === "ur"
+              ? "داخل ہوں"
+              : locale === "ar"
+                ? "تسجيل الدخول"
+                : "Sign in"}
+          </button>
+          <button
+            className={mode === "signup" ? "active" : ""}
+            aria-pressed={mode === "signup"}
+            disabled={busy}
+            onClick={() => {
+              setMode("signup");
+              setShow(false);
+              setPassword("");
+            }}
+          >
+            {locale === "ur"
+              ? "کھاتا بنائیں"
+              : locale === "ar"
+                ? "إنشاء حساب"
+                : "Sign up"}
+          </button>
+        </div>
         <button className="google-auth" disabled={busy} onClick={google}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 18 18">
             <path
@@ -309,7 +302,7 @@ export function Login() {
         <div className="auth-divider">
           <span>{locale === "ur" ? "یا" : locale === "ar" ? "أو" : "or"}</span>
         </div>
-        <form onSubmit={submit} className="auth-form">
+        <form onSubmit={submit} className="auth-form" key={mode} noValidate>
           {mode === "signup" && (
             <label>
               <span>
@@ -376,7 +369,11 @@ export function Login() {
               />
               <button
                 type="button"
-                aria-label="Toggle password"
+                aria-label={tr(
+                  "Toggle password",
+                  "خفیہ لفظ دکھائیں یا چھپائیں",
+                  "إظهار أو إخفاء كلمة المرور",
+                )}
                 onClick={() => setShow((v) => !v)}
               >
                 {show ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -420,7 +417,7 @@ export function Login() {
             ? "جاری رکھ کر آپ استعمال کی شرائط سے اتفاق کرتے ہیں۔ ہماری رازداری کی پالیسی بھی پڑھیں۔"
             : locale === "ar"
               ? "بالمتابعة فإنك توافق على شروط الخدمة. يرجى قراءة سياسة الخصوصية."
-              : "By continuing, you agree to the Terms of Service. Please review our Privacy Policy."}{" "}
+              : "By continuing, you agree to the Terms of Service."}{" "}
           <Link href={`/${locale}/terms`}>
             {tr("Terms of Service", "استعمال کی شرائط", "شروط الخدمة")}
           </Link>

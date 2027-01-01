@@ -6,6 +6,16 @@ import {
   isFollowUp,
   type Cue,
 } from "@/lib/quranexa/intent";
+import { topicTitle } from "@/lib/quranexa/chat-name";
+import {
+  Sparkles,
+  Feather,
+  Scale,
+  ScrollText,
+  Check,
+  BookOpenText,
+  Languages,
+} from "lucide-react";
 import { takeQuestion } from "@/lib/quranexa/compose";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -89,6 +99,10 @@ export function Chat({
   const { locale, d, prefs, setPrefs, items, save, signedIn, ready, user } =
     useQ();
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [motion, setMotion] = useState(true);
+  const [naming, setNaming] = useState(false);
+  const names = useRef(new Map<string, { title: string; titleKind: string }>());
+  const requests = useRef(new Map<string, Promise<string>>());
   const [options, setOptions] = useState(false);
   const [online, setOnline] = useState(false);
   const [animated, setAnimated] = useState(false);
@@ -319,15 +333,15 @@ export function Chat({
   async function makeTitle(q: string) {
     try {
       const r = await fetch("/api/chat-title", {
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(9500),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: q, language: prefs.aiLanguage }),
       });
       const v = await r.json();
-      return String(v.title || q).slice(0, 65);
+      return String(v.title || topicTitle(q, prefs.aiLanguage)).slice(0, 65);
     } catch {
-      return q.slice(0, 65);
+      return topicTitle(q, prefs.aiLanguage);
     }
   }
 
@@ -338,14 +352,25 @@ export function Chat({
     q: string,
   ) {
     const previous = items.find((x) => x.id === chatId)?.value;
-    const first = base.length === 0;
-    const title = first
-      ? locale === "ur" || completed[0]?.cue
-        ? q.slice(0, 65)
-        : await makeTitle(q)
-      : previous?.title || base[0]?.question?.slice(0, 65) || q.slice(0, 65);
+    const prior = names.current.get(chatId) ?? previous;
+    const topic = completed.find((turn) => !turn.cue && !turn.error);
+    const first = base[0]?.question || q;
+    const automatic =
+      prior?.titleKind === "manual" ||
+      prior?.titleKind === "auto" ||
+      (!prior?.titleKind && prior?.title && !first.startsWith(prior.title));
+    let title = prior?.title || topicTitle(first, prefs.aiLanguage);
+    let titleKind = prior?.titleKind || (automatic ? "manual" : "pending");
+    if (!automatic && topic) {
+      title = await (requests.current.get(chatId) ?? makeTitle(topic.question));
+      titleKind = "auto";
+    } else if (!automatic && !topic)
+      title = t("New conversation", "نئی گفتگو", "محادثة جديدة");
+    requests.current.delete(chatId);
+    names.current.set(chatId, { title, titleKind });
     await save(chatId, "chat", {
       title,
+      titleKind,
       firstQuestion: previous?.firstQuestion || base[0]?.question || q,
       turns: completed,
       context: attached ? { id: attached.id } : null,
@@ -396,6 +421,13 @@ export function Chat({
     const chatId = id || `chat:${crypto.randomUUID()}`;
     setId(chatId);
     const base = regenerate ? turns.slice(0, -1) : turns;
+    if (
+      (!base.some((turn) => !turn.cue && !turn.error) &&
+        !names.current.has(chatId)) ||
+      names.current.get(chatId)?.titleKind === "pending"
+    ) {
+      requests.current.set(chatId, makeTitle(trimmed));
+    }
     const previous = base.filter((t) => t.answer || t.sources?.length).at(-1);
     setTurns([...base, { question: trimmed }]);
     if (!regenerate) setQuestion("");
@@ -617,6 +649,11 @@ export function Chat({
       : locale === "ar"
         ? "بحث قرآني على الويب"
         : "Quran web search";
+  const currentTitle =
+    items.find((it) => it.kind === "chat" && it.id === id)?.value?.title ||
+    (turns.length && !turns[0].cue
+      ? topicTitle(turns[0].question, prefs.aiLanguage)
+      : d.ask);
   const optionLabel =
     locale === "ur"
       ? "گفتگو کی ترتیبات"
@@ -624,11 +661,17 @@ export function Chat({
         ? "إعدادات المحادثة"
         : "Chat settings";
   return (
-    <div className="chat-page exa-chat" data-welcome={!turns.length}>
+    <div
+      className="chat-page exa-chat"
+      data-motion={motion}
+      data-welcome={!turns.length}
+    >
       <div className="chat-toolbar">
         <span>
           <span className="exa-ai nav-ai" aria-hidden />
-          {d.ask}
+          <bdi className="thread-title" key={currentTitle}>
+            {currentTitle}
+          </bdi>
         </span>
         <div>
           <Sheet>
@@ -807,9 +850,11 @@ export function Chat({
                         <div key={claimIndex} className="answer-claim">
                           <p>
                             <Typewriter
-                              delay={claimIndex * 95}
+                              delay={claimIndex * 320}
                               text={claim.text}
-                              animate={animated && index === turns.length - 1}
+                              animate={
+                                motion && animated && index === turns.length - 1
+                              }
                             />
                           </p>
                           <div className="citation-tags">
@@ -1175,54 +1220,106 @@ export function Chat({
       )}
       <Dialog open={options} onOpenChange={setOptions}>
         <DialogContent
-          className="chat-options"
+          className="chat-options studio-options"
           dir={locale === "en" ? "ltr" : "rtl"}
         >
           <DialogHeader>
             <DialogTitle>{optionLabel}</DialogTitle>
           </DialogHeader>
-          <span>{d.modes}</span>
-          <Choice
-            label={d.modes}
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "ask", label: d.ask },
-              { value: "explain", label: d.explain },
-              { value: "simple", label: d.simple },
-              { value: "find", label: d.find },
-              { value: "hadith", label: d.hadith },
-              { value: "compare", label: d.compare },
-              { value: "tafsir", label: d.tafsir },
-            ]}
-          />
-          <span>{d.answerLanguage}</span>
-          <Choice
-            label={d.answerLanguage}
-            value={prefs.aiLanguage}
-            onChange={(value) =>
-              setPrefs({ ...prefs, aiLanguage: value as any })
-            }
-            options={languageOptions(locale)}
-          />
-
+          <fieldset>
+            <legend>{d.modes}</legend>
+            <div className="mode-board">
+              {[
+                ["ask", Sparkles],
+                ["simple", Feather],
+                ["explain", BookOpenText],
+                ["find", Search],
+                ["hadith", ScrollText],
+                ["compare", Scale],
+                ["tafsir", BookOpen],
+              ].map(([key, Icon]) => {
+                const Tool = Icon as typeof Sparkles;
+                const k = String(key);
+                return (
+                  <button
+                    type="button"
+                    key={k}
+                    aria-pressed={mode === k}
+                    onClick={() => setMode(k)}
+                  >
+                    <Tool size={17} />
+                    <span>
+                      {k === "ask"
+                        ? t("Automatic", "خودکار", "تلقائي")
+                        : modeNames[k]}
+                    </span>
+                    {mode === k && <Check size={15} />}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>
+              <Languages size={17} />
+              {d.answerLanguage}
+            </legend>
+            <div className="answer-langs">
+              {languageOptions(locale).map((opt) => (
+                <button
+                  type="button"
+                  key={opt.value}
+                  aria-pressed={prefs.aiLanguage === opt.value}
+                  onClick={() =>
+                    setPrefs({
+                      ...prefs,
+                      aiLanguage: opt.value as typeof prefs.aiLanguage,
+                    })
+                  }
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <button
             type="button"
-            className="button secondary"
+            className="option-toggle"
             aria-pressed={online}
             disabled={busy}
             onClick={() => setOnline(!online)}
           >
-            <Globe2 size={16} />
-            {webLabel}
+            <Globe2 size={18} />
+            <span>
+              {webLabel}
+              <small>
+                {t(
+                  "Selected Quran topics",
+                  "منتخب قرآنی موضوعات",
+                  "موضوعات قرآنية محددة",
+                )}
+              </small>
+            </span>
+            <i />
           </button>
-          <small>
-            {locale === "ur"
-              ? "صرف منتخب قرآنی موضوعات"
-              : locale === "ar"
-                ? "موضوعات قرآنية محددة فقط"
-                : "Approved topics only · Al Quran Cloud"}
-          </small>
+          <button
+            type="button"
+            className="option-toggle"
+            aria-pressed={motion}
+            onClick={() => setMotion(!motion)}
+          >
+            <Sparkles size={18} />
+            {t("Animate answers", "جواب کی حرکت", "حركة الإجابات")}
+            <i />
+          </button>
+          <button
+            type="button"
+            className="button primary"
+            onClick={() => setOptions(false)}
+          >
+            {t("Done", "مکمل", "تم")}
+            <Check size={16} />
+          </button>
           <p className="composer-note">
             <ShieldCheck size={13} />
             <bdi>
@@ -1306,18 +1403,48 @@ export function Chat({
             onChange={(event) => setNewName(event.target.value)}
           />
           <button
-            className="button primary"
-            disabled={!newName.trim()}
+            type="button"
+            className="button secondary"
+            disabled={naming}
             onClick={async () => {
-              if (
-                rename &&
-                (await save(rename.id, "chat", {
-                  ...rename.value,
-                  title: newName.trim(),
-                  updatedAt: Date.now(),
-                }))
-              )
-                setRename(null);
+              const topic =
+                rename?.value?.turns?.find((turn: Turn) => !turn.cue)
+                  ?.question || rename?.value?.firstQuestion;
+              if (!topic) return;
+              setNaming(true);
+              try {
+                setNewName(await makeTitle(topic));
+              } finally {
+                setNaming(false);
+              }
+            }}
+          >
+            {naming ? (
+              <LoaderCircle size={16} className="spin" />
+            ) : (
+              <Sparkles size={16} />
+            )}
+            {t("Suggest a title", "عنوان تجویز کریں", "اقتراح عنوان")}
+          </button>
+          <button
+            className="button primary"
+            disabled={naming || !newName.trim() || busy}
+            onClick={async () => {
+              if (!rename) return;
+              const custom = { title: newName.trim(), titleKind: "manual" };
+              const target = rename;
+              writes.current = writes.current.then(async () => {
+                if (
+                  await save(target.id, "chat", {
+                    ...target.value,
+                    ...custom,
+                    updatedAt: Date.now(),
+                  })
+                )
+                  names.current.set(target.id, custom);
+              });
+              await writes.current;
+              setRename(null);
             }}
           >
             {d.save}
