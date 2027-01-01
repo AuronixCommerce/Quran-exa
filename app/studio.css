@@ -1118,3 +1118,58 @@ body .tafsir-dialog[data-slot="dialog-content"] {
     animation: studio-in 0.32s var(--ease);
   }
 }
+
+.entry-shell .auth-switch button,
+.studio-options .answer-langs button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+body .studio-options .option-toggle[aria-pressed] {
+  background: transparent;
+  color: var(--foreground);
+  min-height: 48px;
+  padding-block: 6px 10px;
+  text-align: start;
+}
+.studio-options .composer-note span {
+  flex-basis: 100%;
+  text-align: center;
+}
+.studio-options:dir(rtl) [data-slot="dialog-title"] {
+  line-height: 1.85;
+  letter-spacing: normal;
+}
+.studio-options:dir(rtl)
+  :is(.option-toggle, legend, .mode-board button, .composer-note) {
+  line-height: 1.9;
+}
+body .name-dialog[data-slot="dialog-content"] {
+  width: min(410px, calc(100vw - 28px));
+  border-radius: 25px;
+  padding: 23px;
+  background: var(--card);
+}
+.name-dialog input {
+  border: 1px solid var(--border);
+  background: var(--background);
+  width: 100%;
+  border-radius: 14px;
+  padding: 10px 13px;
+  font: 500 16px/1.7 var(--display);
+}
+.name-dialog .button {
+  border-radius: 22px;
+  justify-content: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exa-chat[data-motion="true"] .chat-turn:last-child .user-message {
+    animation: studio-in 0.29s var(--ease) backwards;
+  }
+  .exa-chat[data-motion="true"] .chat-turn:last-child .assistant-label {
+    animation: studio-in 0.38s 0.12s var(--ease) backwards;
+  }
+  .exa-chat[data-motion="true"] .chat-turn:last-child .answer-actions {
+    animation: studio-in 0.4s 0.25s var(--ease) backwards;
+  }
+}

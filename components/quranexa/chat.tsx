@@ -100,6 +100,17 @@ export function Chat({
     useQ();
   const [remaining, setRemaining] = useState<number | null>(null);
   const [motion, setMotion] = useState(true);
+  const renameTarget = useRef("");
+  const latestItems = useRef(items);
+  useEffect(() => {
+    latestItems.current = items;
+  }, [items]);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("quranexa:animate-answers") === "off")
+        setMotion(false);
+    } catch {}
+  }, []);
   const [naming, setNaming] = useState(false);
   const names = useRef(new Map<string, { title: string; titleKind: string }>());
   const requests = useRef(new Map<string, Promise<string>>());
@@ -351,20 +362,20 @@ export function Chat({
     completed: Turn[],
     q: string,
   ) {
-    const previous = items.find((x) => x.id === chatId)?.value;
+    const previous = latestItems.current.find((x) => x.id === chatId)?.value;
     const prior = names.current.get(chatId) ?? previous;
     const topic = completed.find((turn) => !turn.cue && !turn.error);
     const first = base[0]?.question || q;
-    const automatic =
+    const keepTitle =
       prior?.titleKind === "manual" ||
       prior?.titleKind === "auto" ||
       (!prior?.titleKind && prior?.title && !first.startsWith(prior.title));
     let title = prior?.title || topicTitle(first, prefs.aiLanguage);
-    let titleKind = prior?.titleKind || (automatic ? "manual" : "pending");
-    if (!automatic && topic) {
+    let titleKind = prior?.titleKind || (keepTitle ? "manual" : "pending");
+    if (!keepTitle && topic) {
       title = await (requests.current.get(chatId) ?? makeTitle(topic.question));
       titleKind = "auto";
-    } else if (!automatic && !topic)
+    } else if (!keepTitle && !topic)
       title = t("New conversation", "نئی گفتگو", "محادثة جديدة");
     requests.current.delete(chatId);
     names.current.set(chatId, { title, titleKind });
@@ -721,6 +732,7 @@ export function Chat({
                     aria-label={d.rename}
                     onClick={() => {
                       setRename(chat);
+                      renameTarget.current = chat.id;
                       setNewName(chat.value.title);
                     }}
                   >
@@ -1306,7 +1318,15 @@ export function Chat({
             type="button"
             className="option-toggle"
             aria-pressed={motion}
-            onClick={() => setMotion(!motion)}
+            onClick={() => {
+              setMotion(!motion);
+              try {
+                localStorage.setItem(
+                  "quranexa:animate-answers",
+                  motion ? "off" : "on",
+                );
+              } catch {}
+            }}
           >
             <Sparkles size={18} />
             {t("Animate answers", "جواب کی حرکت", "حركة الإجابات")}
@@ -1324,8 +1344,8 @@ export function Chat({
             <ShieldCheck size={13} />
             <bdi>
               {locale === "ur" ? "اورونکس انٹیلیجنس" : "Auronix Intelligence"}
-            </bdi>{" "}
-            · {d.sourceNote}
+            </bdi>
+            <span>{d.sourceNote}</span>
           </p>
           {!signedIn && (
             <div className="guest-chat-note">
@@ -1392,12 +1412,23 @@ export function Chat({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!rename} onOpenChange={() => setRename(null)}>
-        <DialogContent>
+      <Dialog
+        open={!!rename}
+        onOpenChange={() => {
+          renameTarget.current = "";
+          setRename(null);
+        }}
+      >
+        <DialogContent
+          className="name-dialog"
+          dir={locale === "en" ? "ltr" : "rtl"}
+        >
           <DialogHeader>
             <DialogTitle>{d.rename}</DialogTitle>
           </DialogHeader>
           <input
+            dir="auto"
+            aria-label={d.rename}
             maxLength={65}
             value={newName}
             onChange={(event) => setNewName(event.target.value)}
@@ -1413,7 +1444,8 @@ export function Chat({
               if (!topic) return;
               setNaming(true);
               try {
-                setNewName(await makeTitle(topic));
+                const suggested = await makeTitle(topic);
+                if (renameTarget.current === rename?.id) setNewName(suggested);
               } finally {
                 setNaming(false);
               }
@@ -1434,9 +1466,13 @@ export function Chat({
               const custom = { title: newName.trim(), titleKind: "manual" };
               const target = rename;
               writes.current = writes.current.then(async () => {
+                const latest = latestItems.current.find(
+                  (x) => x.id === target.id,
+                );
+                if (!latest) return;
                 if (
                   await save(target.id, "chat", {
-                    ...target.value,
+                    ...latest.value,
                     ...custom,
                     updatedAt: Date.now(),
                   })
