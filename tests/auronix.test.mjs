@@ -199,3 +199,25 @@ test("a slow first answer does not hold back a quick second one", async (t) => {
   assert.equal(calls, 2);
   assert.ok(cancelled);
 });
+
+test("each claim is read again against its passage before it is shown", async () => {
+  const { reviewClaims } = await import("../lib/quranexa/auronix.ts");
+  const passage = [{ id: "quran:94:5", title: "Ash-Sharh 94:5", en: "For indeed, with hardship [will be] ease", arabic: "", kind: "quran", url: "" }];
+  const answer = {
+    claims: [
+      { text: "Ease comes with hardship", sourceIds: ["quran:94:5"] },
+      { text: "Night prayer adds a hundred years", sourceIds: ["quran:94:5"] },
+    ],
+  };
+  const signal = new AbortController().signal;
+  const review = (reply) =>
+    reviewClaims(answer, passage, "hardship", signal, async ({ instruction }) => {
+      assert.ok(instruction.includes("with hardship") && instruction.length < 5400);
+      if (reply instanceof Error) throw reply;
+      return reply;
+    });
+  assert.deepEqual(await review('{"keep":[1]}'), [answer.claims[0]]);
+  assert.deepEqual(await review('{"keep":[]}'), []);
+  assert.equal(await review("I think both are fine"), null);
+  assert.equal(await review(new Error("offline")), null);
+});

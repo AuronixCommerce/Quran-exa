@@ -15,7 +15,7 @@ import {
   wantsMore,
 } from "@/lib/quranexa/intent";
 import type { Source } from "@/lib/quranexa/types";
-import { groundedReply, complete } from "@/lib/quranexa/auronix";
+import { groundedReply, complete, reviewClaims } from "@/lib/quranexa/auronix";
 export const maxDuration = 60;
 import { sourcePreview } from "@/lib/quranexa/source-preview";
 import { guest, reserveGuest } from "@/lib/quranexa/guest";
@@ -381,9 +381,11 @@ export async function POST(req: Request) {
       : meaning && question.length < 1250
         ? JSON.stringify({ question, possibleEnglishMeaning: meaning })
         : question;
+    // A short list of close passages gives a better answer than a long one.
+    const close = () => sources.slice(0, kind === "all" && !plan.exact ? 6 : 8);
     const explain = () =>
       groundedReply(
-        sources,
+        close(),
         language,
         focusedQuestion,
         system,
@@ -416,6 +418,19 @@ export async function POST(req: Request) {
         sources = unique([...selected, ...extra, ...sources]);
         reply = await explain();
       }
+    }
+    if (reply?.answer) {
+      const kept = await reviewClaims(reply.answer, sources, question, signal);
+      // Without a verdict, only passages quoted from the Quran itself stay:
+      // a misread narration would put words in the Prophet's mouth.
+      const claims =
+        kept ??
+        reply.answer.claims.filter((c) =>
+          c.sourceIds.every((id) => !id.startsWith("hadith:")),
+        );
+      reply = claims.length
+        ? { answer: { ...reply.answer, claims } }
+        : { insufficient: true };
     }
     if (req.signal.aborted) return new Response(null, { status: 499 });
     if (!reply?.answer && strong && sources.length) {
