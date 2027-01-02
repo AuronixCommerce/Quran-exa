@@ -88,6 +88,22 @@ export function Tasbih() {
       return next;
     });
   }
+  const tap = useRef(count);
+  useEffect(() => {
+    tap.current = count;
+  });
+  useEffect(() => {
+    // The space bar counts from anywhere on the page, except on a control
+    // that already uses it.
+    const press = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest("button,a,input,textarea,select,[role]")) return;
+      e.preventDefault();
+      if (!e.repeat) tap.current();
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, []);
   const undo = () =>
     setS((v) => (v.count ? { ...v, count: v.count - 1, total: Math.max(0, v.total - 1) } : v));
   const say = locale === "en" ? phrase.en : "";

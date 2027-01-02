@@ -66,7 +66,8 @@ async function search(query:string,kind='all',limit=60):Promise<Source[]>{
  const seen=new Set<string>();
  return [...local.filter(s=>s.kind==='quran').slice(0,24),...local.filter(s=>s.kind==='dua').slice(0,12),...found,...spare].filter(s=>{if(seen.has(s.id))return false;seen.add(s.id);return true}).slice(0,limit);
 }
-async function collectionPage(col:string,book?:string,page=1){const c=catalog.find(c=>c.id===col);if(!c)return null;const entries=(book?c.books.filter(b=>b.id===book):c.books).flatMap(b=>b.ids);const start=(page-1)*20;let records=(await Promise.all(entries.slice(start,start+20).map(id=>source(`hadith:${col}:${id}`)))).filter(Boolean) as Source[];let total=entries.length;
+async function collectionPage(col:string,book?:string,page=1){const c=catalog.find(c=>c.id===col);if(!c)return null;// Unsorted records sit in "book 0", so the full list follows record numbers instead.
+ const entries=book?c.books.filter(b=>b.id===book).flatMap(b=>b.ids):c.books.flatMap(b=>b.ids).sort((a,b)=>Number(a)-Number(b));const start=(page-1)*20;let records=(await Promise.all(entries.slice(start,start+20).map(id=>source(`hadith:${col}:${id}`)))).filter(Boolean) as Source[];let total=entries.length;
  if(!records.length){const inline=hadith.filter(h=>h.collection===col&&(!book||String(h.bookId||h.reference?.book||'')===book));total=inline.length;records=inline.slice(start,start+20);}
  return {collection:c,records,total,page,pages:Math.max(1,Math.ceil(total/20))};}
 async function retrieveFull(question:string,context:string|undefined,mode:string,language:Locale){const selected=context?await source(context):null;let sources:Source[]=[];if(selected)sources.push(selected);

@@ -30,6 +30,21 @@ import { useQ } from "./context";
 import { Choice } from "./controls";
 import { SourceCard } from "./passages";
 import { Surah, Source } from "@/lib/quranexa/types";
+/** Centre a short ayah; start a long one at its first line, clear of the bars. */
+function revealAyah(ayah: number, behavior: ScrollBehavior = "instant") {
+  const node = document.getElementById("ayah-" + ayah);
+  if (!node) return;
+  const box = node.getBoundingClientRect();
+  const dock = document.querySelector(".recite-dock");
+  const bars = dock
+    ? (parseFloat(getComputedStyle(dock).top) || 0) + dock.clientHeight + 14
+    : 100;
+  const room = window.innerHeight - bars;
+  window.scrollTo({
+    top: window.scrollY + box.top - bars - Math.max(0, (room - box.height) / 2),
+    behavior,
+  });
+}
 function searchKey(s: string) {
   return s
     .toLowerCase()
@@ -250,10 +265,25 @@ export function Reader({
   const shown = filtered.slice(page * 20, page * 20 + 20);
   const edition = process.env.NEXT_PUBLIC_QURAN_AUDIO_EDITION || "ar.alafasy";
   useEffect(() => {
-    if (initialAyah)
-      document
-        .getElementById(`ayah-${initialAyah}`)
-        ?.scrollIntoView({ block: "center" });
+    if (!initialAyah) return;
+    revealAyah(initialAyah);
+    // The Arabic font changes line heights when it arrives. Settle once more,
+    // unless the reader has already moved.
+    let moved = false;
+    const stop = () => {
+      moved = true;
+    };
+    const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    events.forEach((e) => window.addEventListener(e, stop, { passive: true }));
+    void document.fonts?.ready.then(() =>
+      requestAnimationFrame(() => {
+        if (!moved) revealAyah(initialAyah);
+      }),
+    );
+    return () => {
+      moved = true;
+      events.forEach((e) => window.removeEventListener(e, stop));
+    };
   }, [initialAyah]);
   const [position, setPosition] = useState(initialAyah || 1);
   // Measure only the visible reader page and save once scrolling settles.
@@ -329,11 +359,7 @@ export function Reader({
     setQuery("");
     setPage(Math.floor((value - 1) / 20));
     setPosition(value);
-    requestAnimationFrame(() =>
-      document
-        .getElementById("ayah-" + value)
-        ?.scrollIntoView({ block: "center", behavior: "instant" }),
-    );
+    requestAnimationFrame(() => revealAyah(value));
   }
   function jumpTo(verse: number) {
     if (verse < 1 || verse > surah.total_verses) return;
@@ -358,13 +384,12 @@ export function Reader({
       setPage(targetPage);
       setTimeout(
         () =>
-          document.getElementById(`ayah-${value}`)?.scrollIntoView({
-            behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-              .matches
+          revealAyah(
+            value,
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches
               ? "instant"
               : "smooth",
-            block: "center",
-          }),
+          ),
         100,
       );
     }

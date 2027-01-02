@@ -157,6 +157,8 @@ export async function groundedReply<T>(
   | null
 > {
   type Result = { insufficient: true; answer?: never } | { answer: T; insufficient?: false };
+  // The reader has already left: do not start a request for nobody.
+  if (signal.aborted) return null;
   const stop = new AbortController();
   const active = AbortSignal.any([signal, stop.signal]);
   async function attempt(short: boolean): Promise<Result | null | "refused"> {
