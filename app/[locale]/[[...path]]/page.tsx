@@ -18,6 +18,11 @@ import {
   Kalmas,
 } from "@/components/quranexa/library";
 import { Chat } from "@/components/quranexa/chat";
+import { SurahSky } from "@/components/quranexa/sky";
+import { Tasbih } from "@/components/quranexa/tasbih";
+import { PrayerPage } from "@/components/quranexa/prayer";
+import { KhatmPlan } from "@/components/quranexa/khatm";
+import juzIndex from "@/data/juz.json";
 import { SavedPage, SettingsPage } from "@/components/quranexa/account";
 import { SourceCard } from "@/components/quranexa/passages";
 import { PageHead } from "@/components/quranexa/controls";
@@ -33,6 +38,24 @@ import {
 import { Locale } from "@/lib/quranexa/types";
 import { dictionary } from "@/lib/quranexa/i18n";
 export const dynamic = "force-dynamic";
+/** First Surah and ayah on each of the 604 pages. */
+function pageStarts() {
+  const starts: [number, number][] = [];
+  for (const s of quran)
+    for (const v of s.verses) starts[v.page - 1] ??= [s.id, v.id];
+  return starts;
+}
+const juzPages = () =>
+  juzIndex.map((j) => {
+    const s = getSurah(j.slug)!;
+    return s.verses[j.ayah - 1].page;
+  });
+const toolTitles: Record<string, [string, string, string]> = {
+  sky: ["Sky of Surahs", "سورتوں کا آسمان", "سماء السور"],
+  tasbih: ["Tasbih", "تسبیح", "التسبيح"],
+  prayer: ["Prayer times and Qibla", "نماز کے اوقات اور قبلہ", "مواقيت الصلاة والقبلة"],
+  khatm: ["Khatm plan", "ختمِ قرآن کا منصوبہ", "خطة الختمة"],
+};
 type Props = {
   params: Promise<{ locale: string; path?: string[] }>;
   searchParams: Promise<Record<string, string | undefined>>;
@@ -59,8 +82,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     admin: "انتظامیہ",
     topics: "موضوعات",
   };
-  const title =
-    locale === "ur"
+  const tool = path.length === 1 ? toolTitles[path[0]] : undefined;
+  const title = tool
+    ? locale === "ur"
+      ? tool[1] + " — قرآن ایکسا"
+      : tool[locale === "ar" ? 2 : 0] + " — Quran -EXA"
+    : locale === "ur"
       ? (s
           ? s.name + (path[2] ? " " + s.id + ":" + path[2] : "")
           : urLabels[path[0]] || "پڑھیں، پوچھیں اور سمجھیں") + " — قرآن ایکسا"
@@ -250,7 +277,12 @@ export default async function Page({ params, searchParams }: Props) {
         context={context}
       />
     );
-  } else if (route === "admin") {
+  } else if (route === "sky") content = <SurahSky index={surahIndex} />;
+  else if (route === "tasbih") content = <Tasbih />;
+  else if (route === "prayer") content = <PrayerPage />;
+  else if (route === "khatm")
+    content = <KhatmPlan index={surahIndex} pages={pageStarts()} juz={juzPages()} />;
+  else if (route === "admin") {
     content = <Admin />;
   } else if (route === "login") content = <Login />;
   else if ((route === "privacy" || route === "terms") && path.length === 1)

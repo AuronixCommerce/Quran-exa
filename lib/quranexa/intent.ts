@@ -1,8 +1,20 @@
 import type { Locale } from "./types";
 
+// Someone describing their own wish to die needs a person, not a search result.
+// Questions about the ruling stay ordinary study questions.
+export function inDistress(text: string) {
+  const q = text.toLowerCase().normalize("NFKC").replace(/[’`]/g, "'").replace(/\s+/g, " ");
+  return (
+    /\b(?:i|i'm|im|i've|me)\b.{0,40}\b(?:want to die|wanna die|kill(?:ing)? myself|end(?:ing)? my (?:own )?life|suicidal|hurt(?:ing)? myself|(?:don't|dont|do not) want to (?:live|be alive|exist))\b/.test(q) ||
+    /\b(?:khud ?kh?ushi|suicide) (?:karna|karne|karlun|kar (?:lun|loon|lu|loo|lo?on ?ga))\b(?! ?(?:haram|halal|kaisa|gunah|kya))|\b(?:main|mein|me|mera|mujhe)\b.{0,30}\b(?:mar ?jana chaht[aiy]|marna chaht[aiy]|je+na nah?i chaht[aiy]|apni (?:jaan|zindagi) (?:lena|khatam))/.test(q) ||
+    /خودکشی کر(?:نا چاہت|وں گ|نے کا دل)|(?:مرنا|مر جانا) چاہت|جینا نہیں چاہت|اپنی (?:جان لینا|زندگی ختم)|(?:أريد|اريد) (?:أن )?(?:أموت|اموت|أنتحر|انتحر)|(?:أنهي|انهي) حياتي|لا (?:أريد|اريد) (?:أن )?(?:أعيش|اعيش)/.test(q)
+  );
+}
+
 // Only complete conversational messages qualify. A greeting followed by a
 // substantive question must still reach retrieval and citation validation.
 export function conversationCue(text: string) {
+  if (inDistress(text)) return "care";
   const q = text
     .toLowerCase()
     .normalize("NFKC")
@@ -40,6 +52,8 @@ export type Cue = NonNullable<ReturnType<typeof conversationCue>> | "unrelated";
 export function welcome(cue: Cue, locale: Locale) {
   const copy = {
     en: {
+      care:
+        "I’m glad you wrote this, and I’m sorry it feels this heavy. Are you safe right now? If you might act on these thoughts, please call your local emergency number, or go to someone you trust and stay with them. You can find a helpline in your country at findahelpline.com. I can share passages about hope and mercy, but please let a person be beside you in this too.",
       hello: "Hello! What would you like to explore today?",
       salam: "Wa alaykum as-salam! What would you like to learn today?",
       thanks: "You’re welcome. Is there anything else you’d like to explore?",
@@ -50,6 +64,8 @@ export function welcome(cue: Cue, locale: Locale) {
       ],
     },
     ur: {
+      care:
+        "اچھا کیا کہ آپ نے یہ بات لکھی، اور افسوس ہے کہ آپ اتنے بوجھ سے گزر رہے ہیں۔ کیا آپ اس وقت محفوظ ہیں؟ اگر آپ کو لگے کہ آپ خود کو نقصان پہنچا سکتے ہیں تو ابھی اپنے علاقے کے ہنگامی نمبر پر فون کریں، یا کسی قابلِ اعتماد شخص کے پاس جا کر اس کے ساتھ رہیں۔ اپنے ملک کی مددگار لائن findahelpline.com پر مل سکتی ہے۔ میں امید اور رحمت کی آیات دکھا سکتا ہوں، مگر کسی اپنے کو بھی ضرور بتائیں۔",
       hello: "سلام! آج آپ کیا جاننا چاہتے ہیں؟",
       salam: "وعلیکم السلام! آج آپ کیا جاننا چاہتے ہیں؟",
       thanks: "خوش رہیے۔ کیا آپ کچھ اور پوچھنا چاہیں گے؟",
@@ -60,6 +76,8 @@ export function welcome(cue: Cue, locale: Locale) {
       ],
     },
     ar: {
+      care:
+        "أحسنت أنك كتبت هذا، ويؤسفني أنك تحمل كل هذا الثقل. هل أنت بأمان الآن؟ إن شعرت أنك قد تؤذي نفسك فاتصل برقم الطوارئ في بلدك فورًا، أو اذهب إلى شخص تثق به وابقَ معه. يمكنك إيجاد خط مساعدة في بلدك عبر findahelpline.com. أستطيع أن أعرض لك آيات عن الأمل والرحمة، لكن اجعل إنسانًا بجانبك أيضًا.",
       hello: "مرحبًا! ماذا تود أن تستكشف اليوم؟",
       salam: "وعليكم السلام! ماذا تود أن تتعلم اليوم؟",
       thanks: "عفوًا، هل لديك سؤال آخر؟",
@@ -69,7 +87,14 @@ export function welcome(cue: Cue, locale: Locale) {
   }[locale];
   return {
     text: cue === "unrelated" ? scopeMessage(locale) : copy[cue],
-    examples: copy.examples,
+    examples:
+      cue === "care"
+        ? {
+            en: ["Verses about hope and mercy", "Explain Surah Ad-Duha"],
+            ur: ["امید اور رحمت کی آیات", "سورۃ الضحیٰ کی وضاحت کریں"],
+            ar: ["آيات عن الأمل والرحمة", "اشرح سورة الضحى"],
+          }[locale]
+        : copy.examples,
   };
 }
 
@@ -150,6 +175,32 @@ const themes: [RegExp, string[]][] = [
     /\b(?:death|maut|afterlife|akhirat)\b|موت|آخرت/i,
     ["3:185", "2:156", "23:115"],
   ],
+  [/\b(?:alcohol|wine|drunk|intoxic\w*|shara+b|khamr)\b|شراب|خمر/i, ["5:90", "5:91", "2:219", "4:43"]],
+  [/\b(?:gambl\w*|ju+wa+|betting|lotter\w+|qimar)\b|جوا|قمار/i, ["5:90", "5:91", "2:219"]],
+  [/\b(?:inherit\w*|w[ie]ra+sa?t|estate)\b|وراثت|میراث|ميراث/i, ["4:11", "4:12", "4:7", "4:176"]],
+  [/\b(?:hija+b|veil|headscar\w+|pa?rda+h?|purdah|modest\w*|niqab|lower\w* (?:the |your |my )?gaze)\b|پردہ|حجاب/i, ["24:30", "24:31", "33:59"]],
+  [/\b(?:la[iy]lat ?(?:al|ul) ?qadr|shab ?e? ?qadr|night of (?:power|decree))\b|لیلۃ القدر|ليلة القدر|شب قدر/i, ["97:1", "97:2", "97:3", "97:4", "97:5"]],
+  [/\b(?:murder\w*|kill\w* (?:an? |some)?(?:innocent|person|one|people)|qatl|qata?l)\b|قتل/i, ["5:32", "17:33", "4:93"]],
+  [/\b(?:birth of (?:isa|jesus)|(?:isa|jesus)\b.*\bborn|(?:isa|jesus).*paidaish)\b|ولادت عیسی|میلاد عیسی/i, ["19:20", "19:21", "3:45", "3:47", "3:59"]],
+  [/\b(?:n[ou]+h|noah)\b.*\b(?:ark|ship|flood|kashti|toofan)\b|کشتی نوح|سفينة نوح/i, ["11:37", "11:40", "11:42", "11:44", "29:15"]],
+  [/\b(?:shirk|polytheis\w+|idol\w*)\b|شرک|شرك/i, ["4:48", "31:13", "4:116", "5:72"]],
+  [/\b(?:orphans?|yate+m\w*)\b|یتیم|يتيم|یتامی/i, ["4:10", "4:2", "17:34", "93:9", "107:2", "2:220"]],
+  [/\b(?:arrogan\w*|tak+ab+[ua]r|ghur+u+r|pride|proud)\b|تکبر|غرور|تكبر/i, ["31:18", "17:37", "57:23", "7:146"]],
+  [/\b(?:jho+t+h?|jhut|liars?)\b/i, ["33:70", "22:30", "9:119"]],
+  [/\b(?:divorc\w*|t[ae]la+q)\b|طلاق/i, ["65:1", "2:229", "2:228", "2:231", "65:2"]],
+  [/\b(?:zina+h?|adulter\w*|fornicat\w*)\b|زنا/i, ["17:32", "24:2", "25:68"]],
+  [/\b(?:knowledge|ilm|education|learning)\b|علم حاصل|طلب العلم/i, ["96:1", "20:114", "58:11", "39:9"]],
+  [/\b(?:qaya+mat|qiya+mah?|day of judge?ment|resurrection|last day)\b|قیامت|يوم القيامة/i, ["99:1", "22:1", "75:6", "39:67"]],
+  [/\b(?:ja+n+a[ht]+|paradise|heaven)\b|جنت|الجنة/i, ["47:15", "3:133", "9:72", "13:35"]],
+  [/\b(?:jahan+[au]m|dozakh|hell(?:fire)?)\b|جہنم|دوزخ/i, ["66:6", "4:56", "39:71"]],
+  [/\b(?:hypocri\w*|munafi[qk]\w*|nifaq)\b|منافق|نفاق/i, ["4:142", "63:1", "2:8", "4:145"]],
+  [/\b(?:promises?|covenants?|wa+da)\b|وعدہ|عہد|الوفاء/i, ["17:34", "5:1", "16:91", "23:8"]],
+  [/\b(?:amanat|honest\w* in (?:trade|business)|cheat\w*|dhoka)\b|امانت|دھوکہ/i, ["4:58", "83:1", "8:27"]],
+  [/\b(?:unity|ittehad|sects?|firqa\w*)\b|اتحاد|فرقہ/i, ["3:103", "49:10", "6:159"]],
+  [/\b(?:women'?s? (?:rights|status)|rights of (?:women|wi(?:fe|ves))|aurat\w* ke huqooq|biwi ke huqooq)\b|عورتوں کے حقوق|حقوق المرأة/i, ["4:19", "2:228", "4:32", "33:35"]],
+  [/\b(?:magic|sorcery|jad[ou]+|witchcraft|black magic)\b|جادو|سحر/i, ["2:102", "113:4", "10:81"]],
+  [/\b(?:hopeless\w*|despair\w*|mayoo?si?|mayus)\b|مایوس|قنوط/i, ["39:53", "12:87", "94:5", "15:56"]],
+  [/\b(?:halal food|food laws?|pork|swine|khinzir|suwar)\b|خنزیر|خنزير/i, ["5:3", "2:173", "16:115"]],
 ];
 export function searchPlan(question: string) {
   const raw = question
@@ -197,6 +248,11 @@ export function isFollowUp(q: string) {
   return /\b(?:it|that|these|those|this|more|again|them|above|same|continue|elaborate|simplify|previous|further|iska|iski|isko|iske|uska|uski|usko|mazeed|dobara)\b|^(?:why|how|aur|کیوں|کیسے|مزید)[?؟!. ]*$|(?:اس |اسی |مزید|دوبارہ|پچھل|یہ |اسے|ان کی|اسکی|هذا|هذه|المزيد)/i.test(
     q.trim(),
   );
+}
+
+// "More verses on this" wants new passages, not the same one explained again.
+export function wantsMore(q: string) {
+  return /\b(?:more|other|another|similar|mazeed|dusr[iae]|aur)\b.{0,24}\b(?:verses?|ayahs?|ayaa?t|passages?|hadiths?|ahadith|hadees|references?|examples?)\b|(?:مزید|دوسری|اور) (?:آیات|آیت|احادیث|حدیث|حوالے)|(?:آيات|أحاديث) (?:أخرى|مشابهة)/i.test(q);
 }
 
 export function scopeMessage(language: Locale) {

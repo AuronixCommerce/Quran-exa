@@ -37,6 +37,16 @@ This publication retains owner-only access. Guest and public SEO behavior is imp
 
 ## Verification
 
-`node --test tests/quranexa.test.mjs tests/corpus.test.mjs` covers Quran alignment, all Tafsir ayahs, six Hadith collections, full-corpus retrieval, fabricated-reference rejection, incremental JSON parsing, Urdu label completeness, and the ten-message quota under concurrent requests.
+`node --test tests/*.test.mjs` (after `npm run build`) covers Quran alignment, six Hadith collections, the bundled Tafsir chapters, fabricated-reference rejection, the guest quota, display of Mushaf marks, prayer times and Qibla bearings, and retrieval quality. `tests/retrieval/questions.json` was used while tuning; `tests/retrieval/holdout.json` was not.
+
+### Hadith, Tafsir and search data
+
+The server reads compressed shards from `data/corpus`. Rebuild them with:
+
+    python3 scripts/fetch-corpus.py work/imports
+    python3 scripts/build-corpus.py work/imports work/corpus
+    node scripts/pack-corpus.mjs work/corpus
+
+The first step keeps only files whose SHA-256 matches `data/import-manifest.json`. All Hadith files match. 25 Tafsir Ibn Kathir chapters do not, so they are left out and the app reads them from the pinned upstream revision.
 
 Run `npx tsc --noEmit`, then the Sites build helper. The immutable initial Drizzle migration already supplies the tables used here; no runtime schema mutation is performed. No browser QA was requested. Font reference: https://developer.apple.com/fonts/.

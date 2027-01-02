@@ -20,6 +20,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Source } from "@/lib/quranexa/types";
+import { ayahMark, mushaf } from "@/lib/quranexa/mushaf";
 import { TafsirPanel } from "./tafsir";
 import { useQ } from "./context";
 import { TranslationVariants } from "./translation-variants";
@@ -42,6 +43,7 @@ export function SourceCard({
     : source.url;
   const [compare, setCompare] = useState(false);
   const commentary = source.kind === "tafsir";
+  const scripture = source.kind === "quran" || /^dua:\d/.test(source.id);
   const textLanguage =
     source.textLanguage ||
     (prefs.translation === "ur" && source.ur
@@ -137,8 +139,10 @@ export function SourceCard({
                   : "var(--native-font)",
             }}
           >
-            {source.arabic}
-            {source.kind === "quran" && <span className="ayah-end"> ۞ </span>}
+            {scripture ? mushaf(source.arabic) : source.arabic}
+            {source.kind === "quran" && source.ayah && (
+              <span className="ayah-end"> {ayahMark(source.ayah)}</span>
+            )}
           </p>
         )}
       {(commentary ||

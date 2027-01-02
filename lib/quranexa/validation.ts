@@ -14,12 +14,27 @@ export const answerSchema = z
     suggestions: z.array(z.string().max(150)).max(3).default([]),
   })
   .strict();
+type Claim = z.infer<typeof answerSchema>["claims"][number];
+/** Keep the claims that pass every check and drop the rest. */
 export function validateAnswer(data: unknown, sources: Source[]) {
-  const parsed = answerSchema.safeParse(data);
-  if (!parsed.success) return null;
+  const loose = data as { claims?: unknown; suggestions?: unknown } | null;
+  if (!loose || !Array.isArray(loose.claims)) return null;
   const allowed = new Set(sources.map((s) => s.id));
-  for (const claim of parsed.data.claims) {
-    if (claim.sourceIds.some((id) => !allowed.has(id))) return null;
+  const parsed = answerSchema.safeParse({
+    claims: loose.claims
+      .slice(0, 12)
+      .filter((claim) => checkClaim(claim as Claim, allowed)),
+    suggestions: (Array.isArray(loose.suggestions) ? loose.suggestions : [])
+      .filter((s) => typeof s === "string" && s.trim() && s.length <= 150)
+      .slice(0, 3),
+  });
+  return parsed.success ? parsed.data : null;
+}
+function checkClaim(claim: Claim, allowed: Set<string>) {
+  if (typeof claim?.text !== "string" || !Array.isArray(claim.sourceIds))
+    return false;
+  {
+    if (claim.sourceIds.some((id) => !allowed.has(id))) return false;
     const normalized = claim.text.replace(/[٠-٩۰-۹]/g, (c) =>
       String(c.charCodeAt(0) - (c.charCodeAt(0) >= 1776 ? 1776 : 1632)),
     );
@@ -31,7 +46,7 @@ export function validateAnswer(data: unknown, sources: Source[]) {
           !claim.sourceIds.includes(`dua:${r[1]}:${r[2]}`),
       )
     )
-      return null;
+      return false;
     // A numbered attribution must match the same collection AND record the
     // claim cites. Reject mismatches even when a different citation is valid.
     const books: Record<string, string> = {
@@ -56,11 +71,11 @@ export function validateAnswer(data: unknown, sources: Source[]) {
           "hadith:" + books[book.toLowerCase()] + ":" + num,
         )
       )
-        return null;
+        return false;
     }
     // Quotations are rendered exclusively from immutable sources, never model output.
     if (/["“”«»]/.test(claim.text) || /https?:\/\//i.test(claim.text))
-      return null;
+      return false;
   }
-  return parsed.data;
+  return true;
 }

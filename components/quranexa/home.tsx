@@ -2,6 +2,8 @@
 
 import { QuickShelf } from "./quick-shelf";
 import { MoonWindow, VerseJump, ReflectionActions } from "./journey";
+import { mushaf } from "@/lib/quranexa/mushaf";
+import { DailyCompanion } from "./companion";
 import { queueQuestion } from "@/lib/quranexa/compose";
 import Link from "next/link";
 import { useState, useRef } from "react";
@@ -155,6 +157,7 @@ export function Home({
       </section>
       <VerseJump index={index} />
       <QuickShelf index={index} />
+      <DailyCompanion />
       <section className="study-desk">
         <article
           className="moment"
@@ -192,7 +195,7 @@ export function Home({
             lang="ar"
             dir="rtl"
           >
-            {daily.arabic}
+            {mushaf(daily.arabic)}
           </div>
           <p
             key={daily.id + prefs.translation}

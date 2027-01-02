@@ -1,11 +1,16 @@
-"""Create immutable, sharded source assets and a bounded inverted search index."""
-import json,re,hashlib,collections,html
+"""Create immutable, sharded source assets and a bounded inverted search index.
+
+Usage: python3 scripts/build-corpus.py <verified imports> <output>, then
+node scripts/pack-corpus.mjs <output> to compress it into data/corpus.
+"""
+import json,re,hashlib,collections,html,sys,unicodedata
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'public/corpus';OUT.mkdir(parents=True,exist_ok=True)
+ROOT=Path(__file__).resolve().parents[1];SRC=Path(sys.argv[1]);OUT=Path(sys.argv[2]);OUT.mkdir(parents=True,exist_ok=True)
 def write(path,data):
  p=OUT/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))
 def norm(s):
- s=re.sub('[\u064b-\u065f\u0670\u06d6-\u06ed]','',s.lower());return s.translate(str.maketrans('إأآٱىیکةہھؤئ','ااااييكهههءء'))
+ # Keep in step with normalize() in lib/quranexa/sources.ts.
+ s=re.sub('[\u0300-\u036f\u064b-\u065f\u0670\u06d6-\u06ed]','',unicodedata.normalize('NFKD',s.lower()));return s.translate(str.maketrans('إأآٱىیکةہھؤئ','ااااييكهههءء'))
 def words(s):return set(re.findall(r'[^\W_]{2,}',norm(s),re.UNICODE))
 stop=set('the and for that this with from was were his him her she have has had not but you your are who what which when then they their them said all ibn bin upon عن من في أن ان قال على إلى لا ما هو هذا يا بن الله صلى وسلم عليه إني كان وقد کہ کے کی کا اور میں سے ہے ہیں کو نے پر یہ وہ بھی ایک'.split())
 postings=collections.defaultdict(list);sourceids=[];inventory=[];catalog=[];translation_mismatches=[]
@@ -18,7 +23,7 @@ for col in ['bukhari','muslim','abudawud','tirmidhi','nasai','ibnmajah']:
  editions={};sections={};name=''
  for lang in ['eng','ara','urd']:
   records={}
-  for file in sorted((ROOT/f'data/imports/hadith/{col}/{lang}').glob('*.json')):
+  for file in sorted((SRC/f'hadith/{col}/{lang}').glob('*.json')):
    j=json.loads(file.read_text());name=j['metadata']['name']
    if lang=='eng':sections.update(j['metadata'].get('section',{}))
    for row in j['hadiths']:
@@ -44,7 +49,7 @@ for col in ['bukhari','muslim','abudawud','tirmidhi','nasai','ibnmajah']:
  catalog.append({'id':col,'name':name,'count':sum(map(len,buckets.values())),'books':[{'id':k,'name':sections.get(k,f'Book {k}'),'ids':v} for k,v in sorted(bookids.items(),key=lambda x:int(x[0]))]})
 for slug,lang,name,source in [('ar-tafsir-muyassar','ar','التفسير الميسر','https://qul.tarteel.ai/resources/tafsir/38'),('en-tafisr-ibn-kathir','en','Tafsir Ibn Kathir','https://qul.tarteel.ai/resources/tafsir/35'),('ur-tafseer-ibn-e-kaseer','ur','تفسیر ابن کثیر','https://quran.com/')]:
  total=0
- for file in sorted((ROOT/f'data/imports/tafsir/{slug}').glob('*.json')):
+ for file in sorted((SRC/f'tafsir/{slug}').glob('*.json')):
   rows=json.loads(file.read_text());unique={};mapping={}
   for row in rows:
    if not row.get('text','').strip():continue
@@ -60,7 +65,4 @@ for word,ids in postings.items():
  # An entire chapter-size result set for a common word has no discriminative retrieval value.
  if len(ids)<=4000:shards[str(sum(map(ord,word))%256)][word]=ids
 for n in range(256):write(Path(f'search/{n}.json'),shards[str(n)])
-(ROOT/'data/catalog.json').write_text(json.dumps(catalog,ensure_ascii=False,separators=(',',':')))
-(ROOT/'data/tafsirs.json').write_text(json.dumps(inventory,ensure_ascii=False))
-(ROOT/'data/corpus-report.json').write_text(json.dumps({'hadith':[{k:c[k] for k in ['id','count']} for c in catalog],'tafsir':inventory,'translationAlignmentMismatches':translation_mismatches,'indexedSources':len(sourceids),'tokens':len(postings)},ensure_ascii=False,indent=2))
 print(json.dumps({'collections':[(c['id'],c['count']) for c in catalog],'tafsirs':[(t['slug'],t['count']) for t in inventory],'indexed':len(sourceids),'alignment_mismatches':len(translation_mismatches)}))

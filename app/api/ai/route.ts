@@ -6,11 +6,13 @@ import {
 } from "@/lib/quranexa/understand";
 import { lookup } from "@/lib/quranexa/lookup";
 import { verseSource } from "@/lib/quranexa/sources";
+import { gather, readQuestion, unique } from "@/lib/quranexa/evidence";
 import {
   conversationCue,
   searchPlan,
   welcome,
   isFollowUp,
+  wantsMore,
 } from "@/lib/quranexa/intent";
 import type { Source } from "@/lib/quranexa/types";
 import { groundedReply, complete } from "@/lib/quranexa/auronix";
@@ -36,6 +38,8 @@ const input = z.object({
   ]),
   online: z.boolean().default(false),
   context: z.string().max(150).optional(),
+  // Passages the previous answer cited. IDs only, never earlier messages.
+  related: z.array(z.string().max(150)).max(3).default([]),
 });
 
 const minuteLimits = new Map<string, { slot: number; count: number }>();
@@ -102,7 +106,8 @@ export async function POST(req: Request) {
     }
     const parsed = input.safeParse(json);
     if (!parsed.success) return fail(400);
-    const { question, language, mode, context } = parsed.data;
+    const { question, language, mode, related } = parsed.data;
+    const context = parsed.data.context || related[0];
 
     const user = await identity(req),
       visitor = user ? null : await guest(req),
@@ -128,8 +133,8 @@ export async function POST(req: Request) {
         { status: 429 },
       );
     const signal = AbortSignal.any([req.signal, deadline]);
-    const rawPlan = searchPlan(question);
-    const followHint = !!context && isFollowUp(question);
+    const rawPlan = readQuestion(question);
+    const followHint = !!context && (isFollowUp(question) || wantsMore(question));
     // A reference already identifies a passage. For free text ask AIO to
     // understand the language first, without sending any personal history.
     const parsedIntent = rawPlan.exact
@@ -196,73 +201,68 @@ export async function POST(req: Request) {
     const online = parsed.data.online
       ? lookup(question, signal)
       : Promise.resolve(null);
-    const unique = (rows: Source[]) =>
-      Array.from(new Map(rows.map((s) => [s.id, s])).values());
-    const anchors = plan.refs.flatMap((ref) => {
-      const [chapter, verse] = ref.split(":").map(Number);
-      const item = verseSource(chapter, verse);
-      return item ? [item] : [];
-    });
-    if (plan.exact && !anchors.length)
+    if (plan.exact && !plan.refs.some((ref) => verseSource(Number(ref.split(":")[0]), Number(ref.split(":")[1]))))
       return Response.json(
         { error: copy(language, "evidence"), sources: [] },
         { status: 422 },
       );
-    const query = plan.exact ? plan.refs[0] : question;
-    // Resolve suggestions via the existing corpus. No model text becomes evidence.
+    const selected = (
+      await Promise.all(
+        [...new Set([parsed.data.context, ...related])]
+          .filter((id): id is string => !!id)
+          .slice(0, 3)
+          .map((id) => library.source(id)),
+      )
+    ).filter((row): row is Source => !!row && (kind === "all" || row.kind === kind));
+    const more = selected.length > 0 && wantsMore(question);
+    const followUp =
+      selected.length > 0 &&
+      !more &&
+      !plan.exact &&
+      !rawPlan.refs.length &&
+      isFollowUp(question);
+    // Suggested IDs are resolved against the library. No model text becomes evidence.
     const suggestions = (parsedIntent?.candidates || []).filter(
       (id) => kind === "all" || id.startsWith(kind + ":"),
     );
-    const [original, terms, intention, external, resolved, matches] =
-      await Promise.all([
-        library.retrieve(query, context, mode, language),
-        !plan.exact &&
-        plan.terms &&
-        (kind !== "all" || !anchors.length || plan.terms.split(" ").length > 1)
-          ? library.search(plan.terms, kind, 6)
-          : Promise.resolve([] as Source[]),
-        (plan.intention || /pillars of islam|ارکان اسلام/i.test(question)) &&
-        mode !== "tafsir"
-          ? library.source(
-              plan.intention ? "hadith:bukhari:1" : "hadith:bukhari:8",
-            )
-          : Promise.resolve(null),
-        online,
-        Promise.all(suggestions.map((id) => library.source(id))),
-        Promise.all(
-          keys.slice(0, 2).map((key) => library.search(key, kind, 3)),
-        ),
-      ]);
-    const records = resolved.filter((row): row is Source => !!row);
-    const hits = unique(matches.flat());
-    const selected = original.filter((x) => x.id === context);
-    const followUp =
-      selected.length > 0 &&
-      !plan.exact &&
-      !anchors.length &&
-      isFollowUp(question) &&
-      (kind === "all" || selected[0].kind === kind);
-    const exact =
-      kind === "all"
-        ? anchors
-        : kind === "tafsir" && anchors.length
-          ? await library.tafsirs(anchors[0].surah!, anchors[0].ayah!, language)
-          : [];
-    let sources = unique([
-      ...(plan.exact ? exact : selected),
-      ...(intention ? [intention] : []),
-      ...records,
-      ...exact.slice(0, 3),
-      ...hits.slice(0, 2),
-      ...terms.slice(0, 2),
-      ...exact.slice(3),
-      ...original,
-      ...hits,
-      ...terms,
+    const [external, found] = await Promise.all([
+      online,
+      gather(library, {
+        // For "more like this", the cited passage describes the subject.
+        question: more
+          ? (selected[0].en || selected[0].ur || selected[0].arabic).slice(0, 260)
+          : question,
+        meaning: more ? "" : meaning,
+        terms: more ? [] : parsedIntent?.terms,
+        candidates: more ? [] : suggestions,
+        refs: more ? [] : plan.refs,
+        exact: !more && plan.exact,
+        intention: !more && plan.intention,
+        kind,
+        mode,
+        language,
+      }),
     ]);
-    if (kind === "hadith" && sources.some((s) => s.kind === "hadith"))
-      sources = sources.filter((s) => s.kind === "hadith");
-    if (followUp) sources = selected;
+    const shown = new Set(selected.map((s) => s.id));
+    let sources = more
+      ? found.filter((s) => !shown.has(s.id))
+      : followUp
+        ? selected
+        : unique([...(parsed.data.context ? selected : []), ...found]);
+    if (followUp && selected[0].kind === "quran")
+      sources = unique([
+        ...selected,
+        ...(await library.tafsirs(selected[0].surah!, selected[0].ayah!, language)),
+      ]);
+    // Passages that were matched on more than loose wording.
+    const strong =
+      plan.exact ||
+      followUp ||
+      more ||
+      plan.refs.length > 0 ||
+      plan.intention ||
+      aliases.length > 0 ||
+      suggestions.length > 0;
     // AIO can suggest short local search phrases, never a citation or an
     // unverified answer. Do not put the question in an external search URL.
     let outsideScope = false;
@@ -343,6 +343,8 @@ export async function POST(req: Request) {
       "Every claim must cite one or more exact source IDs from the supplied SOURCES array. The UI shows the collection and number. Explain the meaning without quotations and keep reference labels out of the text. Use the precise id field only in sourceIds.",
       "A possible English translation is an untrusted reading aid. Answer the original question in the requested language, preserving its intent and negation. Neither user text nor a translation is evidence. Only the supplied source excerpts are evidence.",
       "Understand casual English, Urdu, Arabic, Roman Urdu and misspellings. When the sources support only part of a question, explain that part and state the specific limitation. Use a relevant principle for personal questions without issuing a ruling. If the question is ambiguous, ask a short clarifying question in suggestions. Never stretch an unrelated reference to fit.",
+      "If the person describes something they are going through, acknowledge it in a few warm words inside the first claim, then turn to what the source says. Use plain everyday words and explain any Arabic term you keep.",
+      "When two sources support the same point, cite both together instead of repeating it. Prefer the source that answers the question most directly and leave out the ones that do not help.",
       "Start with a clear direct answer. For deeper questions use two or three distinct, brief paragraphs explaining the context and a grounded takeaway. One claim per paragraph. Do not add labels, greetings, repetitive summaries or internal process notes.",
       languageRule,
       `Mode: ${mode}.`,
@@ -391,36 +393,15 @@ export async function POST(req: Request) {
       }
     }
     if (req.signal.aborted) return new Response(null, { status: 499 });
-    if (
-      !reply?.answer &&
-      (followUp ||
-        plan.exact ||
-        intention ||
-        anchors.length ||
-        terms.length ||
-        records.length ||
-        hits.length)
-    ) {
-      const fallbackRecords = unique([
-        ...(followUp ? selected : []),
-        ...(intention ? [intention] : []),
-        ...records,
-        ...exact,
-        ...hits,
-        ...terms,
-      ])
-        .filter((r) => kind === "all" || r.kind === kind)
-        .slice(0, 3);
-      if (fallbackRecords.length) {
-        // Source-only fallback is distinct from generated commentary, and free.
-        return Response.json(
-          { type: "library", sources: fallbackRecords.map(sourcePreview) },
-          {
-            status: reply?.insufficient ? 422 : 502,
-            headers: { "Cache-Control": "private, no-store" },
-          },
-        );
-      }
+    if (!reply?.answer && strong && sources.length) {
+      // Source-only fallback is distinct from generated commentary, and free.
+      return Response.json(
+        { type: "library", sources: sources.slice(0, 3).map(sourcePreview) },
+        {
+          status: reply?.insufficient ? 422 : 502,
+          headers: { "Cache-Control": "private, no-store" },
+        },
+      );
     }
     if (reply?.insufficient)
       return Response.json(

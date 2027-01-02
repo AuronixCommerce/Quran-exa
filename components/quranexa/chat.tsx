@@ -4,6 +4,7 @@ import {
   conversationCue,
   welcome,
   isFollowUp,
+  wantsMore,
   type Cue,
 } from "@/lib/quranexa/intent";
 import { topicTitle } from "@/lib/quranexa/chat-name";
@@ -66,6 +67,7 @@ import {
   type Attachment,
 } from "./chat-tools";
 import { Typewriter } from "./typewriter";
+import { ThinkingNote } from "./thinking";
 
 import { languageOptions } from "@/lib/quranexa/i18n";
 import { sourceLabel } from "@/lib/quranexa/labels";
@@ -465,11 +467,12 @@ export function Chat({
           online,
           language: prefs.aiLanguage,
           mode,
-          context:
-            attached?.id ||
-            (isFollowUp(trimmed)
-              ? previous?.answer?.sources?.[0]?.id || previous?.sources?.[0]?.id
-              : undefined),
+          context: attached?.id,
+          related: isFollowUp(trimmed) || wantsMore(trimmed)
+            ? (previous?.answer?.sources || previous?.sources || [])
+                .slice(0, 3)
+                .map((s) => s.id)
+            : [],
         }),
         signal: controller.signal,
       });
@@ -1075,13 +1078,7 @@ export function Chat({
               <i />
               <i />
             </span>
-            <span className="thinking-text">
-              {t(
-                "Checking sources",
-                "حوالے دیکھے جا رہے ہیں",
-                "جارٍ التحقق من المصادر",
-              )}
-            </span>
+            <ThinkingNote />
           </div>
         )}
       </div>

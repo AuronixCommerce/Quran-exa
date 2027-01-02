@@ -1,4 +1,5 @@
 "use client";
+import { mushaf } from "@/lib/quranexa/mushaf";
 import { Picker, numbers } from "./picker";
 import { useState } from "react";
 import Link from "next/link";
@@ -287,7 +288,7 @@ export function ChatReference({
           <div className="ref-text">
             {preview.arabic && (
               <p lang="ar" translate="no" dir="rtl">
-                {preview.arabic}
+                {preview.kind === "quran" ? mushaf(preview.arabic) : preview.arabic}
               </p>
             )}
             <p dir="auto">

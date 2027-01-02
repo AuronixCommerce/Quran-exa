@@ -1,6 +1,6 @@
 "use client";
 import { Picker, numbers } from "./picker";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -26,10 +26,40 @@ export function useWords() {
 export function MoonWindow() {
   const [paused, setPaused] = useState(false);
   const t = useWords();
+  const scene = useRef<HTMLDivElement>(null);
+  // Sky, arch and lanterns sit at different depths and shift with the pointer.
+  useEffect(() => {
+    const el = scene.current,
+      area = el?.parentElement;
+    if (!el || !area || paused || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const box = area.getBoundingClientRect();
+        el.style.setProperty("--dx", String((e.clientX - box.left) / box.width - 0.5));
+        el.style.setProperty("--dy", String((e.clientY - box.top) / box.height - 0.5));
+      });
+    };
+    const leave = () => {
+      cancelAnimationFrame(frame);
+      el.style.setProperty("--dx", "0");
+      el.style.setProperty("--dy", "0");
+    };
+    area.addEventListener("pointermove", move);
+    area.addEventListener("pointerleave", leave);
+    return () => {
+      cancelAnimationFrame(frame);
+      area.removeEventListener("pointermove", move);
+      area.removeEventListener("pointerleave", leave);
+    };
+  }, [paused]);
   const arch = "M68 530V274C68 142 219 116 300 37C381 116 532 142 532 274V530";
   return (
     <>
       <div
+        ref={scene}
         aria-hidden="true"
         className={"moon-scene" + (paused ? " still" : "")}
       >
@@ -60,6 +90,7 @@ export function MoonWindow() {
           </defs>
           <g clipPath="url(#exa-arch)">
             <image
+              className="depth-sky"
               href="/brand/dusk.svg"
               x="-222"
               y="50"
@@ -97,7 +128,7 @@ export function MoonWindow() {
               ))}
             </g>
           </g>
-          <g stroke="url(#exa-brass)" className="arch-line">
+          <g stroke="url(#exa-brass)" className="arch-line depth-arch">
             <path d={arch} strokeWidth="2" />
             <path
               d={arch}

@@ -19,6 +19,10 @@ import {
   HandHeart,
   LockKeyhole,
   House,
+  Orbit,
+  CircleDotDashed,
+  Clock3,
+  Flower2,
 } from "lucide-react";
 import {
   Sheet,
@@ -56,6 +60,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
     Bookmark,
     History,
     Settings,
+    Clock3,
+    CircleDotDashed,
+    Flower2,
+    Orbit,
+  ];
+  const word = (en: string, ur: string, ar: string) =>
+    locale === "ur" ? ur : locale === "ar" ? ar : en;
+  const tools = [
+    ["prayer", word("Prayer times", "نماز کے اوقات", "مواقيت الصلاة")],
+    ["tasbih", word("Tasbih", "تسبیح", "التسبيح")],
+    ["khatm", word("Khatm plan", "ختم کا منصوبہ", "خطة الختمة")],
+    ["sky", word("Sky of Surahs", "سورتوں کا آسمان", "سماء السور")],
   ];
   const nav = [
     ["quran", d.quran],
@@ -71,6 +87,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     ["bookmarks", d.bookmarks],
     ["history", d.history],
     ["settings", d.settings],
+    ...tools,
   ];
   const isActive = (p: string) =>
     p
@@ -357,6 +374,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </Link>
               <span>{d.tagline}</span>
               <nav>
+                {tools.map(([p, label]) => (
+                  <Link key={p} href={`/${locale}/${p}`}>
+                    {label}
+                  </Link>
+                ))}
                 <Link href={`/${locale}/settings`}>{d.settings}</Link>
                 <Link href={`/${locale}/kalmas`}>{d.kalmas}</Link>
                 <Link href={`/${locale}/sources`}>{d.sourcePolicy}</Link>

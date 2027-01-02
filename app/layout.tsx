@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/manrope/wght.css";
+import "@fontsource-variable/noto-sans-arabic/wght.css";
+import "@fontsource/amiri-quran/arabic.css";
 import "./ui.css";
 import "./sakinah.css";
 import "./study.css";
@@ -7,19 +10,9 @@ import "./journey.css";
 import "./conversation.css";
 import "./studio.css";
 import "./reading.css";
-import { Manrope, Noto_Sans_Arabic } from "next/font/google";
-const latin = Manrope({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--latin",
-});
-const arabic = Noto_Sans_Arabic({
-  subsets: ["arabic"],
-  display: "swap",
-  variable: "--arabic-ui",
-});
-
+import "./companion.css";
 export const metadata: Metadata = {
+  metadataBase: new URL("https://quran-exa.auronixcommerce.com"),
   title: "Quran -EXA — Ask. Read. Understand.",
   description:
     "Read the Quran in Arabic, English and Urdu. Explore source-grounded Islamic knowledge with Quran -EXA.",
@@ -44,7 +37,6 @@ export default async function RootLayout({
   const lang = locale && ["en", "ur", "ar"].includes(locale) ? locale : "en";
   return (
     <html
-      className={latin.variable + " " + arabic.variable}
       lang={lang}
       dir={lang === "en" ? "ltr" : "rtl"}
       suppressHydrationWarning

@@ -16,6 +16,7 @@ import { sourceLabel } from "@/lib/quranexa/labels";
 import type { Source } from "@/lib/quranexa/types";
 import { useQ } from "./context";
 import { useWords } from "./journey";
+import { mushaf } from "@/lib/quranexa/mushaf";
 
 export function Practice({
   verses,
@@ -184,7 +185,7 @@ export function Practice({
                       : "var(--native-font)",
                 }}
               >
-                {verse.arabic}
+                {mushaf(verse.arabic)}
               </p>
             )}
             {translation && (

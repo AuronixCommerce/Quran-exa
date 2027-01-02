@@ -1,1 +1,1 @@
-export default function robots(){return {rules:{userAgent:'*',allow:'/',disallow:['/api/','/*/ask','/*/profile','/*/settings','/*/bookmarks','/*/history','/*/admin','/*/login']},sitemap:'https://quran-exa.vercel.app/sitemap.xml'};}
+export default function robots(){return {rules:{userAgent:'*',allow:'/',disallow:['/api/','/*/ask','/*/profile','/*/settings','/*/bookmarks','/*/history','/*/admin','/*/login']},sitemap:'https://quran-exa.auronixcommerce.com/sitemap.xml'};}

@@ -1,0 +1,865 @@
+:root {
+  --latin: "Manrope Variable";
+  --arabic-ui: "Noto Sans Arabic Variable";
+  --arabic-font: "Amiri Quran";
+}
+/* ---------- Scripture ---------- */
+.arabic-text,
+.practice-verse > p[lang="ar"],
+.moment-ar {
+  font-family: var(--arabic-font), "Geeza Pro", serif !important;
+  line-height: 2.25 !important;
+}
+.ayah-end {
+  color: var(--primary);
+  white-space: nowrap;
+}
+
+/* ---------- Hero depth ---------- */
+.moon-scene {
+  --dx: 0;
+  --dy: 0;
+}
+.depth-sky,
+.moon-scene .night-glints,
+.moon-scene .depth-lamp {
+  transition: translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.depth-sky {
+  translate: calc(var(--dx) * 20px) calc(var(--dy) * 8px);
+}
+.moon-scene .night-glints {
+  translate: calc(var(--dx) * 30px) calc(var(--dy) * 14px);
+}
+.moon-scene .depth-lamp {
+  translate: calc(var(--dx) * -26px) calc(var(--dy) * -10px);
+}
+
+/* ---------- Home row ---------- */
+.companion {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.companion a {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: 2px;
+  min-height: 176px;
+  align-content: end;
+  padding: 18px 20px;
+  border-radius: 20px;
+  color: #fff8e6;
+  background: linear-gradient(150deg, #0e4a42, #062b2c 75%);
+  isolation: isolate;
+}
+.companion a > svg:first-child {
+  position: absolute;
+  z-index: -1;
+  inset: 8px 0 auto;
+  margin: auto;
+  width: auto;
+  height: 104px;
+  fill: none;
+  stroke: #eccb85;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.companion [data-tool="prayer"] circle,
+.companion [data-tool="sky"] circle {
+  fill: #ffdf98;
+  stroke: none;
+}
+.companion [data-tool="sky"] circle:nth-child(3n) {
+  fill: #84e0c4;
+}
+.companion [data-tool="tasbih"] circle {
+  fill: #17826a;
+  stroke: #a6e9d2;
+  stroke-width: 0.6;
+}
+.companion [data-tool="khatm"] path {
+  stroke-width: 1;
+}
+.companion [data-tool="khatm"] path[data-on="true"] {
+  fill: #eccb85;
+}
+.companion a > svg:last-child {
+  position: absolute;
+  inset-block-start: 15px;
+  inset-inline-end: 15px;
+  opacity: 0.7;
+}
+.companion strong {
+  font-size: 16px;
+  font-weight: 680;
+}
+.companion small {
+  font-size: 13px;
+  color: #cfe3d8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Shared tool surfaces ---------- */
+.sky-stage,
+.tasbih,
+.salah,
+.khatm,
+.khatm-start {
+  position: relative;
+  overflow: hidden;
+  color: #fff8e6;
+  border-radius: 26px;
+  background: radial-gradient(ellipse at 50% 20%, #0d4740, #04211f 70%);
+}
+
+/* The tool itself is the picture, so its heading stays small. */
+.main-container:has(.sky-stage, .tasbih, .salah, .khatm, .khatm-start) .page-head {
+  margin-bottom: 14px;
+  padding: 10px 4px 4px;
+  min-height: 0;
+  background: none;
+  color: var(--foreground);
+  border-radius: 0;
+}
+.main-container:has(.sky-stage, .tasbih, .salah, .khatm, .khatm-start) .page-head h1 {
+  font-size: clamp(28px, 3vw, 38px);
+  color: var(--foreground);
+}
+.main-container:has(.sky-stage, .tasbih, .salah, .khatm, .khatm-start) .page-head p {
+  max-width: 74ch;
+  color: var(--muted-foreground);
+  font-size: 15px;
+}
+[dir="ltr"] .tasbih-phrase p {
+  text-align: left;
+}
+
+/* ---------- Sky of Surahs ---------- */
+.sky-stage {
+  height: clamp(480px, calc(100svh - 246px), 760px);
+  background: radial-gradient(ellipse at 50% 48%, #0b3b38, #03181a 62%, #020f12);
+}
+.sky-canvas,
+.sky-canvas canvas,
+.sky-labels {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.sky-canvas {
+  cursor: grab;
+}
+.sky-canvas:active {
+  cursor: grabbing;
+}
+.sky-labels {
+  direction: ltr;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sky-labels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #e6efe6;
+  text-shadow: 0 1px 7px #02100f;
+  opacity: 0;
+  white-space: nowrap;
+  transition: opacity 0.35s;
+}
+.sky-labels .on {
+  opacity: 0.86;
+}
+.sky-labels .chosen {
+  opacity: 1;
+  font-size: 15px;
+  color: #ffe3a3;
+}
+.sky-note {
+  position: absolute;
+  inset: 45% 20px auto;
+  text-align: center;
+}
+.sky-tools {
+  position: absolute;
+  inset: 16px 16px auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.sky-tools > * {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 99px;
+  background: #04211fbf;
+  border: 1px solid #ffffff1f;
+  pointer-events: auto;
+}
+.sky-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 620;
+  color: #e9f2ea;
+}
+.sky-tools > span button {
+  padding: 0;
+}
+.sky-tools button[aria-pressed="true"] {
+  background: #fff3d1;
+  color: #0a3b34;
+}
+.sky-tools [data-kind="meccan"]:before,
+.sky-tools [data-kind="medinan"]:before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f0bd58;
+}
+.sky-tools [data-kind="medinan"]:before {
+  background: #46c9a1;
+}
+.sky-card {
+  position: absolute;
+  inset: auto 16px 16px;
+  margin: auto;
+  max-width: 620px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px 14px 22px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--card) 96%, transparent);
+  color: var(--foreground);
+  box-shadow: 0 16px 50px #010c0c70;
+}
+.sky-card > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+.sky-arabic {
+  font: 400 31px/1.5 var(--arabic-font), serif;
+  color: var(--primary);
+  white-space: nowrap;
+}
+.sky-card p {
+  display: grid;
+  font-size: 14px;
+  line-height: 1.5;
+  min-width: 0;
+}
+.sky-card p strong {
+  color: var(--foreground);
+  font-size: 16px;
+}
+.sky-card small {
+  color: var(--muted-foreground);
+}
+.sky-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+/* ---------- Tasbih ---------- */
+.tasbih {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+}
+.tasbih-beads {
+  position: relative;
+  height: clamp(430px, 62vh, 590px);
+  width: 100%;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tasbih-beads:active {
+  transform: none;
+}
+.tasbih-beads > div,
+.tasbih-beads canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.tasbih-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  pointer-events: none;
+  padding-bottom: 7%;
+}
+.tasbih-count b {
+  font-size: clamp(56px, 7vw, 92px);
+  font-weight: 620;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.tasbih-count small {
+  margin-top: 6px;
+  font-size: 15px;
+  color: #cfe3d8;
+}
+.tasbih-side {
+  display: grid;
+  gap: 20px;
+  padding: clamp(20px, 4vw, 52px);
+  padding-inline-start: 12px;
+}
+.tasbih-sets {
+  display: inline-flex;
+  width: fit-content;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 99px;
+  background: #ffffff14;
+}
+.tasbih-sets button {
+  padding: 0 17px;
+  min-height: 40px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 620;
+}
+.tasbih-sets button[aria-pressed="true"] {
+  background: #fff3d1;
+  color: #0a3b34;
+}
+.tasbih-phrase {
+  display: grid;
+  gap: 3px;
+}
+.tasbih-phrase p {
+  font: 400 clamp(36px, 4.2vw, 54px)/1.7 var(--arabic-font), serif;
+  color: #ffe0a0;
+  text-align: start;
+}
+.tasbih-phrase strong {
+  font-size: 18px;
+}
+.tasbih-phrase span {
+  color: #cfe3d8;
+}
+.tasbih-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tasbih-list button {
+  padding: 3px 16px 7px;
+  border: 1px solid #ffffff2e;
+  border-radius: 14px;
+  font: 400 20px/1.8 var(--arabic-font), serif;
+}
+.tasbih-list button[aria-pressed="true"] {
+  border-color: #f0cd86;
+  background: #f0cd8622;
+}
+.tasbih-steps {
+  display: grid;
+  gap: 2px;
+  max-width: 340px;
+}
+.tasbih-steps li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid #ffffff1c;
+  opacity: 0.55;
+  transition: opacity 0.3s;
+}
+.tasbih-steps li span {
+  font: 400 21px/1.7 var(--arabic-font), serif;
+}
+.tasbih-steps [data-state="now"] {
+  opacity: 1;
+  color: #ffe0a0;
+}
+.tasbih-steps [data-state="done"] {
+  opacity: 0.9;
+}
+.tasbih-steps [data-state="done"] b:after {
+  content: " ✓";
+  color: #84e0c4;
+}
+.tasbih-done {
+  color: #ffe0a0;
+  font-weight: 620;
+}
+.tasbih-tools,
+.tasbih-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tasbih-note {
+  gap: 4px 18px;
+  font-size: 14px;
+  color: #cfe3d8;
+}
+.tasbih .text-link {
+  color: #ffe0a0;
+}
+.tasbih .button.secondary,
+.tasbih .icon-button {
+  background: #ffffff12;
+  border-color: #ffffff2b;
+  color: #fff8e6;
+}
+
+/* ---------- Prayer ---------- */
+.salah {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.7fr) minmax(0, 1.3fr);
+  align-items: center;
+  background: linear-gradient(165deg, #062b2c, #0e4d4b 65%, #2c5f52);
+}
+.salah-next {
+  display: grid;
+  gap: 2px;
+  padding: clamp(22px, 4vw, 48px);
+  padding-inline-end: 0;
+}
+.salah-next p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #cfe3d8;
+}
+.salah-next h2 {
+  font-size: clamp(36px, 4.4vw, 58px);
+  font-weight: 660;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+.salah-next > b {
+  font-size: clamp(25px, 2.7vw, 36px);
+  font-weight: 560;
+  color: #ffe0a0;
+  font-variant-numeric: tabular-nums;
+  justify-self: start;
+}
+.salah-next small {
+  margin-top: 12px;
+  color: #cfe3d8;
+}
+.sun-arc {
+  width: 100%;
+  direction: ltr;
+}
+.sun-arc text {
+  font: 600 14px var(--latin), var(--arabic-ui), sans-serif;
+  fill: #d8e9df;
+}
+.sun-arc g > circle:first-child {
+  fill: #9dd6c4;
+}
+.sun-arc [data-next="true"] circle {
+  fill: #ffe0a0 !important;
+}
+.sun-arc [data-next="true"] text {
+  fill: #ffe0a0;
+}
+.sun-arc .sun circle:first-child {
+  fill: url(#sun-glow);
+}
+.salah-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card);
+  overflow: hidden;
+}
+.salah-list li {
+  display: grid;
+  gap: 1px;
+  padding: 16px 18px;
+  border-inline-start: 1px solid var(--border);
+}
+.salah-list li:first-child {
+  border: 0;
+}
+.salah-list span {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.salah-list b {
+  font-size: 18px;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+}
+.salah-list [data-state="past"] b {
+  color: var(--muted-foreground);
+  font-weight: 520;
+}
+.salah-list [data-state="next"] {
+  background: var(--primary);
+}
+.salah-list [data-state="next"] * {
+  color: var(--primary-foreground);
+}
+.salah-lower {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.salah-lower > * {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: clamp(20px, 3vw, 34px);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--card);
+}
+.salah-lower h2,
+.khatm-today h2,
+.khatm-start h2 {
+  font-size: 23px;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+}
+.salah-settings label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+.salah-settings .choice {
+  min-width: 0;
+  max-width: 66%;
+}
+.salah-settings > .button {
+  justify-self: start;
+}
+.salah-note,
+.qibla-panel small {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--muted-foreground);
+}
+.qibla-panel {
+  justify-items: center;
+  text-align: center;
+}
+.qibla-panel h2 {
+  justify-self: start;
+}
+.qibla {
+  width: min(100%, 300px);
+  perspective: 800px;
+}
+.qibla-disc {
+  border-radius: 50%;
+  transform: rotateX(24deg);
+  transform-style: preserve-3d;
+  transition: transform 0.25s;
+  box-shadow:
+    0 2px 0 #8d713e,
+    0 5px 0 #7b602f,
+    0 9px 0 #5f4921,
+    0 26px 34px #051d1a42;
+}
+.qibla-disc svg {
+  display: block;
+  direction: ltr;
+}
+.qibla-turn {
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.qibla text {
+  font: 700 20px var(--latin), var(--arabic-ui), sans-serif;
+}
+.qibla[data-facing="true"] .qibla-disc {
+  box-shadow:
+    0 2px 0 #8d713e,
+    0 9px 0 #5f4921,
+    0 0 46px #e8bd62;
+}
+.qibla-text b {
+  font-size: 21px;
+}
+
+/* ---------- Khatm ---------- */
+.khatm,
+.khatm-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(16px, 4vw, 60px);
+  padding: clamp(20px, 4vw, 54px);
+}
+.khatm-flower {
+  position: relative;
+}
+.rosette {
+  display: block;
+  width: min(100%, 440px);
+  margin: auto;
+}
+.petal {
+  fill: #ffffff0a;
+  stroke: #e7cd9166;
+  stroke-width: 1;
+}
+.petal-fill {
+  fill: #e9bf66;
+  transform-origin: 0 -72px;
+  transition: transform 0.85s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+.petal-fill[data-full="true"] {
+  fill: #ffdc93;
+}
+.rosette-core {
+  fill: #04211f;
+  stroke: #e7cd9155;
+}
+.khatm-flower p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+}
+.khatm-flower p b {
+  color: #ffe0a0;
+  font-size: clamp(21px, 2.5vw, 32px);
+  line-height: 1.2;
+}
+.khatm-flower p span {
+  font-size: 11px;
+  max-width: 96px;
+  color: #cfe3d8;
+}
+.khatm-today {
+  display: grid;
+  gap: 16px;
+}
+.khatm-today > p {
+  color: #dcebe1;
+  line-height: 1.8;
+}
+.khatm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.khatm .button.primary {
+  background: #fff3d1;
+  color: #0a3b34;
+}
+.khatm .button.secondary {
+  background: #ffffff12;
+  border-color: #ffffff2b;
+  color: #fff8e6;
+}
+.khatm .text-link {
+  color: #cfe3d8;
+  justify-self: start;
+}
+.khatm-today ul {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid #ffffff22;
+  font-size: 15px;
+}
+.khatm-today li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.khatm-today li svg {
+  color: #ffc15c;
+}
+.khatm-start > div > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.khatm-start button {
+  display: grid;
+  justify-items: start;
+  min-width: 118px;
+  padding: 13px 17px;
+  border: 1px solid #ffffff2b;
+  border-radius: 17px;
+  background: #ffffff0d;
+  font-size: 14px;
+}
+.khatm-start button:hover {
+  background: #fff3d1;
+  color: #0a3b34;
+}
+.khatm-start button b {
+  font-size: 27px;
+  line-height: 1.25;
+}
+.khatm-start button small {
+  opacity: 0.8;
+}
+.khatm-note {
+  margin: 14px 4px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 1000px) {
+  .companion {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .companion {
+    gap: 9px;
+    margin-top: 12px;
+  }
+  .companion a {
+    min-height: 152px;
+    padding: 14px 15px;
+  }
+  .companion strong {
+    font-size: 15px;
+  }
+  .sky-stage {
+    height: max(430px, calc(100svh - 318px));
+    border-radius: 22px;
+  }
+  .sky-card {
+    display: grid;
+    gap: 10px;
+    inset: auto 10px 10px;
+    padding: 13px 15px;
+  }
+  .sky-actions {
+    justify-content: space-between;
+  }
+  .sky-tools {
+    inset: 10px 10px auto;
+  }
+  .tasbih,
+  .salah,
+  .khatm,
+  .khatm-start,
+  .salah-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tasbih-beads {
+    height: 370px;
+  }
+  .tasbih-side {
+    padding: 0 20px 26px;
+  }
+  .salah-next {
+    padding-bottom: 0;
+  }
+  .salah-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .salah-list li {
+    padding: 13px 14px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .salah-list li:nth-child(n + 4) {
+    border-bottom: 0;
+  }
+  .salah-list b {
+    font-size: 16px;
+  }
+  .khatm .rosette {
+    width: min(100%, 320px);
+  }
+  .khatm-start .rosette {
+    width: 210px;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .companion a > svg:first-child {
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .companion a:hover > svg:first-child {
+    transform: translateY(-4px) scale(1.06);
+  }
+  .companion [data-tool="tasbih"]:hover > svg:first-child {
+    transform: rotate(14deg);
+  }
+  .companion [data-tool="khatm"]:hover > svg:first-child {
+    transform: rotate(30deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tasbih-count b {
+    animation: count-in 0.26s cubic-bezier(0.2, 0.9, 0.2, 1);
+  }
+  .tasbih-phrase,
+  .sky-card > div:first-child > div,
+  .thinking-text {
+    animation: settle 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes count-in {
+    from {
+      transform: translateY(13px) scale(0.9);
+      opacity: 0.2;
+    }
+  }
+  @keyframes settle {
+    from {
+      transform: translateY(7px);
+      opacity: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .depth-sky,
+  .moon-scene .night-glints,
+  .petal-fill,
+  .qibla-turn {
+    transition: none;
+  }
+}
+
+footer .footer-top nav {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+footer .footer-top nav a {
+  white-space: nowrap;
+}
