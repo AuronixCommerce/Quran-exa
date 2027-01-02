@@ -288,7 +288,7 @@ main.chat-main.main-container {
   line-height: 1.25;
   letter-spacing: -0.04em;
   font-weight: 750;
-  margin: 0;
+  margin: 0 auto;
 }
 .message-scroll .chat-welcome h1:lang(ur),
 .message-scroll .chat-welcome h1:lang(ar) {
