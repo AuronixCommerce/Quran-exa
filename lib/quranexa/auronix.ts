@@ -121,16 +121,16 @@ export async function readEvents(stream: ReadableStream<Uint8Array>) {
         const event = JSON.parse(line.slice(5).trim());
         if (event.type === "token" && typeof event.token === "string")
           body += event.token;
-        // The assistant sometimes reaches for a tool we never offered. Asking
-        // again usually gives plain text; an explicit error does not.
+        // The service sometimes reports a passing fault in the stream, or
+        // reaches for a tool we never offered. Asking once more usually works.
+        // Quota and sign-in refusals arrive as HTTP errors and are not retried.
         if (
-          ["customer_action", "artifact", "file_request", "web_search"].includes(
+          ["error", "customer_action", "artifact", "file_request", "web_search"].includes(
             event.type,
           )
         )
-          throw new TemporaryFailure("AIO tool request: " + event.type);
-        if (event.type === "error" || body.length > 32000)
-          throw Error("Unsupported AIO output");
+          throw new TemporaryFailure("AIO event: " + event.type);
+        if (body.length > 32000) throw Error("Unsupported AIO output");
         if (event.type === "message_complete" && body.trim())
           return body.trim();
       }
@@ -150,6 +150,7 @@ export async function groundedReply<T>(
   signal: AbortSignal,
   validate: (value: unknown, included: Source[]) => T | null,
   patience = 10000,
+  retryDelay = 600,
 ): Promise<
   | { insufficient: true; answer?: never }
   | { answer: T; insufficient?: false }
@@ -212,6 +213,11 @@ export async function groundedReply<T>(
     clearTimeout(timer);
     if (early === "refused" || signal.aborted) return null;
     if (early && early !== "slow") return early;
+    // Leave a moment before repeating a request that was just turned away.
+    if (early === null) {
+      await new Promise((done) => setTimeout(done, retryDelay));
+      if (signal.aborted) return null;
+    }
     const second = attempt(true);
     const result = async (one: typeof first) => {
       const r = await one;

@@ -331,12 +331,31 @@ export async function POST(req: Request) {
         { status: 422 },
       );
 
+    // The model's Arabic is not reliable enough for religious explanation: in
+    // testing it produced fluent-looking sentences with wrong meanings. Arabic
+    // readers get the passages and the published Tafsir al-Muyassar instead.
+    if (language === "ar") {
+      if (!strong)
+        return Response.json(
+          { error: copy(language, "evidence"), sources: [] },
+          { status: 422 },
+        );
+      const paired: Source[] = [];
+      for (const s of sources.slice(0, 4)) {
+        paired.push(s);
+        if (s.kind === "quran" && paired.filter((x) => x.kind === "tafsir").length < 2)
+          paired.push(...(await library.tafsirs(s.surah!, s.ayah!, "ar")));
+      }
+      return Response.json(
+        { type: "library", sources: unique(paired).slice(0, 6).map(sourcePreview) },
+        { status: 422, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+
     const languageRule =
       language === "ur"
         ? "All claim text and suggested follow-up questions must be natural Urdu in Urdu script only. Use Urdu spellings for names. Keep the JSON fields and source IDs unchanged."
-        : language === "ar"
-          ? "Write fluent natural Arabic. Explain in your own simple wording: never copy a phrase from a source, and use no quotation marks or brackets around words."
-          : "Write concise, warm, clear English.";
+        : "Write concise, warm, clear English.";
 
     const system = [
       "You are Quran -EXA, a careful source-grounded Islamic knowledge assistant.",

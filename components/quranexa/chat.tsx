@@ -1041,7 +1041,7 @@ export function Chat({
                     {locale === "ur"
                       ? "متعلقہ اصل ماخذ درج ہیں۔ خودکار وضاحت کی تصدیق نہیں ہو سکی۔"
                       : locale === "ar"
-                        ? "هذه مصادر ذات صلة. تعذر التحقق من الشرح."
+                        ? "هذه نصوص من المصادر مباشرة، مع التفسير الميسّر حيث يتوفر."
                         : "Related passages from the library. I couldn’t verify a generated explanation."}
                   </p>
                 )}
@@ -1049,7 +1049,7 @@ export function Chat({
                   <SourceCard
                     key={source.id}
                     source={source}
-                    compact={locale === "en" || !!source.ur}
+                    compact={locale !== "ar" && (locale === "en" || !!source.ur)}
                   />
                 ))}
                 {!turn.error &&
