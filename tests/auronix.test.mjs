@@ -168,3 +168,34 @@ test("one bounded retry, no retry on an evidence refusal, quota or cancellation"
   assert.equal(await run(AbortSignal.abort()), null);
   assert.equal(calls, 5);
 });
+
+test("a slow first answer does not hold back a quick second one", async (t) => {
+  const key = process.env.AIO_API_KEY;
+  delete process.env.AIO_API_KEY;
+  t.after(() => {
+    if (key !== undefined) process.env.AIO_API_KEY = key;
+  });
+  const good = { claims: [{ text: "Ease", sourceIds: ["quran:94:1"] }], suggestions: [] };
+  let calls = 0,
+    cancelled = false;
+  t.mock.method(globalThis, "fetch", async (_url, { signal }) => {
+    if (++calls === 1)
+      return new Promise((_, fail) =>
+        signal.addEventListener("abort", () => {
+          cancelled = true;
+          fail(signal.reason);
+        }),
+      );
+    return new Response(
+      stream("data: " + JSON.stringify({ type: "token", token: "Here: " + JSON.stringify(good) }) + "\n\n" + done),
+      { headers: { "content-type": "text/event-stream" } },
+    );
+  });
+  const result = await groundedReply(
+    sources, "en", "Explain ease", "Cite the evidence",
+    new AbortController().signal, validateAnswer, 30,
+  );
+  assert.deepEqual(result.answer, good);
+  assert.equal(calls, 2);
+  assert.ok(cancelled);
+});

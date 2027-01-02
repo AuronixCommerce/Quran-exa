@@ -150,47 +150,102 @@ export async function groundedReply<T>(
   system: string,
   signal: AbortSignal,
   validate: (value: unknown, included: Source[]) => T | null,
+  patience = 10000,
 ): Promise<
   | { insufficient: true; answer?: never }
   | { answer: T; insufficient?: false }
   | null
 > {
-  for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+  type Result = { insufficient: true; answer?: never } | { answer: T; insufficient?: false };
+  const stop = new AbortController();
+  const active = AbortSignal.any([signal, stop.signal]);
+  async function attempt(short: boolean): Promise<Result | null | "refused"> {
     const { instruction, included } = ground(
-      attempt ? sources.slice(0, 4) : sources,
+      short ? sources.slice(0, 4) : sources,
       language,
       question,
-      attempt
+      short
         ? system +
-            "\nKeep it short. Give one supported paraphrase with exact sourceIds, no verse numbers in the text and an empty suggestions array. If unsupported, return empty claims."
+            "\nKeep it short. Give one or two supported paraphrases with exact sourceIds, no verse numbers in the text and an empty suggestions array. If unsupported, return empty claims."
         : system,
     );
-    if (!included.length) return { insufficient: true } as const;
-    const timeout = AbortSignal.timeout(attempt ? 17000 : 29000);
+    if (!included.length) return { insufficient: true };
     try {
       const reply = await complete({
         instruction,
         question,
-        signal: AbortSignal.any([signal, timeout]),
+        signal: AbortSignal.any([active, AbortSignal.timeout(short ? 22000 : 34000)]),
       });
-      if (signal.aborted) break;
-      const value = JSON.parse(
-        reply.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""),
-      );
+      const value = readJson(reply);
       if (Array.isArray(value?.claims) && value.claims.length === 0)
-        return { insufficient: true } as const;
+        return { insufficient: true };
       const answer = validate(value, included);
-      if (answer) return { answer } as const;
+      if (answer) return { answer };
+      console.warn("Quran -EXA answer rejected by checks", short ? "short" : "full");
     } catch (error) {
-      if (!(
+      // The reason only. Never log what was asked.
+      if (!active.aborted)
+        console.warn(
+          "Quran -EXA answer attempt failed",
+          short ? "short" : "full",
+          error instanceof Error ? error.name + ": " + error.message.slice(0, 60) : "unknown",
+        );
+      // A quota or sign-in refusal will not change by asking again.
+      const again =
         error instanceof SyntaxError ||
         error instanceof TemporaryFailure ||
-        timeout.aborted
-      ))
-        break;
+        (error instanceof Error && error.name === "TimeoutError");
+      if (!again) return "refused";
     }
+    return null;
   }
-  return null;
+  // Ask again with a smaller request as soon as the first attempt fails, or
+  // alongside it when it is slow. Whichever passes the checks first is used.
+  try {
+    const first = attempt(false);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const slow = new Promise<"slow">((done) => {
+      timer = setTimeout(() => done("slow"), patience);
+    });
+    const early = await Promise.race([first, slow]);
+    clearTimeout(timer);
+    if (early === "refused" || signal.aborted) return null;
+    if (early && early !== "slow") return early;
+    const second = attempt(true);
+    const result = async (one: typeof first) => {
+      const r = await one;
+      return r === "refused" ? null : r;
+    };
+    if (early === null) return await result(second);
+    return await new Promise<Result | null>((done) => {
+      let open = 2,
+        unsure: Result | null = null;
+      const settle = (r: Result | null) => {
+        open--;
+        // An explained answer beats "not enough evidence" from the other try.
+        if (r?.answer) return done(r);
+        unsure ??= r;
+        if (!open) done(unsure);
+      };
+      void result(first).then(settle);
+      void result(second).then(settle);
+    });
+  } finally {
+    stop.abort();
+  }
+}
+
+/** The model is asked for bare JSON; tolerate a fence or a stray sentence. */
+export function readJson(reply: string) {
+  const text = reply.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    const from = text.indexOf("{"),
+      to = text.lastIndexOf("}");
+    if (from < 0 || to <= from) throw error;
+    return JSON.parse(text.slice(from, to + 1));
+  }
 }
 
 export function ground(

@@ -147,7 +147,11 @@ export async function POST(req: Request) {
               : ""),
           question,
           planning: true,
-          signal: AbortSignal.any([signal, AbortSignal.timeout(7200)]),
+          // A topic we already recognise does not wait long for a translation.
+          signal: AbortSignal.any([
+            signal,
+            AbortSignal.timeout(rawPlan.refs.length || followHint ? 3200 : 6500),
+          ]),
         })
           .then(parseInterpretation)
           .catch(() => null);
@@ -370,8 +374,10 @@ export async function POST(req: Request) {
           if (!parsed || language !== "ur") return parsed;
           const urdu = (text: string) =>
             /[\u0600-\u06ff]/.test(text) && !/[a-z]/i.test(text);
-          if (!parsed.claims.every((c) => urdu(c.text))) return null;
-          return { ...parsed, suggestions: parsed.suggestions.filter(urdu) };
+          // One stray Latin word should not cost the reader the whole answer.
+          const claims = parsed.claims.filter((c) => urdu(c.text));
+          if (!claims.length) return null;
+          return { ...parsed, claims, suggestions: parsed.suggestions.filter(urdu) };
         },
       );
     let reply = await explain();
