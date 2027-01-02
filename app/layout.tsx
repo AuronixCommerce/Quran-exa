@@ -11,6 +11,7 @@ import "./conversation.css";
 import "./studio.css";
 import "./reading.css";
 import "./companion.css";
+import "./chamber.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://quran-exa.auronixcommerce.com"),
   title: "Quran -EXA — Ask. Read. Understand.",

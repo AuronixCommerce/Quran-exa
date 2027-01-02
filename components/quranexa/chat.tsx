@@ -67,6 +67,7 @@ import {
   type Attachment,
 } from "./chat-tools";
 import { Typewriter } from "./typewriter";
+import { ChamberRoom, LightSlot } from "./chamber";
 import { ThinkingNote } from "./thinking";
 
 import { languageOptions } from "@/lib/quranexa/i18n";
@@ -131,6 +132,9 @@ export function Chat({
     context ? { id: context.id, label: sourceLabel(context, locale) } : null,
   );
   const [preview, setPreview] = useState<Source | "choose" | null>(null);
+  const room = useRef<HTMLDivElement>(null);
+  const [flare, setFlare] = useState(-1);
+  const [focused, setFocused] = useState(false);
   const [below, setBelow] = useState(false);
   const verseRef = attached?.id.match(/^quran:(\d+):(\d+)$/);
   const chapter = verseRef
@@ -674,12 +678,32 @@ export function Chat({
       : locale === "ar"
         ? "إعدادات المحادثة"
         : "Chat settings";
+  const newest = turns.at(-1),
+    searching = busy && !newest?.answer && !newest?.error;
   return (
     <div
+      ref={room}
       className="chat-page exa-chat"
       data-motion={motion}
       data-welcome={!turns.length}
     >
+      <ChamberRoom
+        page={room}
+        motion={motion}
+        typed={question.length}
+        flare={flare}
+        lamps={(newest?.answer?.sources || newest?.sources || []).length}
+        mood={
+          searching
+            ? "search"
+            : focused && question
+              ? "listen"
+              : newest?.answer
+                ? "answer"
+                : "rest"
+        }
+      />
+      {!!turns.length && <LightSlot place="side" rank={3} />}
       <div className="chat-toolbar">
         <span>
           <span className="exa-ai nav-ai" aria-hidden />
@@ -812,7 +836,13 @@ export function Chat({
               </div>
               <div className="assistant-message">
                 <div className="assistant-label">
-                  <span aria-hidden="true" className="exa-ai" />{" "}
+                  {index === turns.length - 1 ? (
+                    <LightSlot place="voice" rank={1}>
+                      <span className="exa-ai" />
+                    </LightSlot>
+                  ) : (
+                    <span aria-hidden="true" className="exa-ai" />
+                  )}{" "}
                   <bdi>{d.brand}</bdi>{" "}
                   {!turn.cue && !turn.error && turn.answer && (
                     <small>{d.explanation}</small>
@@ -882,6 +912,11 @@ export function Chat({
                                   type="button"
                                   key={sourceId}
                                   aria-haspopup="dialog"
+                                  onPointerEnter={() =>
+                                    index === turns.length - 1 &&
+                                    setFlare(turn.answer!.sources.indexOf(found))
+                                  }
+                                  onPointerLeave={() => setFlare(-1)}
                                   onClick={() => setPreview(found)}
                                 >
                                   <sup>
@@ -1071,13 +1106,9 @@ export function Chat({
 
         {busy && !turns.at(-1)?.answer && !turns.at(-1)?.error && (
           <div className="chat-loading" role="status">
-            <span className="thinking-wave" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
+            <LightSlot place="search" rank={9}>
+              <span className="exa-ai" />
+            </LightSlot>
             <ThinkingNote />
           </div>
         )}
@@ -1151,6 +1182,8 @@ export function Chat({
           </button>
           <textarea
             ref={composer}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             maxLength={1800}
             minLength={2}
             rows={1}

@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { sourceLabel } from "@/lib/quranexa/labels";
 import type { Source, Surah } from "@/lib/quranexa/types";
 import { useQ } from "./context";
+import { LightSlot, tilt, untilt } from "./chamber";
 
 export type Chapter = Pick<
   Surah,
@@ -136,47 +137,49 @@ export function ChatStart({
   const icons = [BookOpen, ScrollText, Sun];
   return (
     <div className="chat-welcome exa-intro">
-      <div className="exa-halo" aria-hidden="true">
-        <svg viewBox="0 0 180 140" fill="none">
-          <g stroke="currentColor" strokeWidth=".8">
-            {[0, 22.5, 45, 67.5].map((a) => (
-              <rect
-                key={a}
-                x="46"
-                y="26"
-                width="88"
-                height="88"
-                rx="15"
-                transform={"rotate(" + a + " 90 70)"}
+      <LightSlot place="greeting" rank={2}>
+        <div className="exa-halo" aria-hidden="true">
+          <svg viewBox="0 0 180 140" fill="none">
+            <g stroke="currentColor" strokeWidth=".8">
+              {[0, 22.5, 45, 67.5].map((a) => (
+                <rect
+                  key={a}
+                  x="46"
+                  y="26"
+                  width="88"
+                  height="88"
+                  rx="15"
+                  transform={"rotate(" + a + " 90 70)"}
+                />
+              ))}
+              <circle cx="90" cy="70" r="65" strokeDasharray="1 5" />
+            </g>
+            {[
+              [9, 58],
+              [161, 32],
+              [36, 119],
+              [159, 96],
+              [46, 20],
+            ].map(([x, y], i) => (
+              <path
+                key={x}
+                transform={
+                  "translate(" +
+                  x +
+                  " " +
+                  y +
+                  ") scale(" +
+                  (i % 2 ? 0.55 : 1) +
+                  ")"
+                }
+                d="M0 -8 Q1 -1 6 0Q1 1 0 8Q-1 1 -6 0Q-1 -1 0 -8"
+                fill="currentColor"
               />
             ))}
-            <circle cx="90" cy="70" r="65" strokeDasharray="1 5" />
-          </g>
-          {[
-            [9, 58],
-            [161, 32],
-            [36, 119],
-            [159, 96],
-            [46, 20],
-          ].map(([x, y], i) => (
-            <path
-              key={x}
-              transform={
-                "translate(" +
-                x +
-                " " +
-                y +
-                ") scale(" +
-                (i % 2 ? 0.55 : 1) +
-                ")"
-              }
-              d="M0 -8 Q1 -1 6 0Q1 1 0 8Q-1 1 -6 0Q-1 -1 0 -8"
-              fill="currentColor"
-            />
-          ))}
-        </svg>
-        <span className="exa-ai" />
-      </div>
+          </svg>
+          <span className="exa-ai" />
+        </div>
+      </LightSlot>
       <h1>
         {subject
           ? t("Explore ", "مزید جانیں، ", "استكشف ")
@@ -191,6 +194,8 @@ export function ChatStart({
             return (
               <button
                 key={mode}
+                onPointerMove={tilt}
+                onPointerLeave={untilt}
                 onClick={() =>
                   onChoose(subject ? subject + " — " + prompt : prompt, mode)
                 }

@@ -1,0 +1,490 @@
+/* The conversation room. Always night, whichever theme the rest of the app is
+   in, because the light is the subject. Depth is real: one perspective for the
+   page, and things arrive by turning into place rather than fading up. */
+html:has(.exa-chat) {
+  --background: #041614;
+  --foreground: #f2f5ea;
+  --card: #0d2824;
+  --card-foreground: var(--foreground);
+  --primary: #a6e6cd;
+  --primary-foreground: #04251e;
+  --secondary: #153a33;
+  --muted-foreground: #a9c2b7;
+  --border: #2a4b44;
+  --input: #47685f;
+  --popover: #0f2d28;
+  --accent: #1d453d;
+  --accent-foreground: #e9f6ee;
+  --ink: var(--foreground);
+  --green: var(--primary);
+  --soft: var(--secondary);
+  --line: var(--border);
+  --paper: var(--card);
+  --lime: #e5ca90;
+  --ring: #e3c27f;
+  color-scheme: dark;
+}
+html:has(.exa-chat) .header-actions > .theme-key.icon-button {
+  display: none !important;
+}
+.exa-chat {
+  --gold: #f3cf86;
+  --glass: #0b2b26b8;
+}
+.exa-chat::before,
+.exa-chat[data-welcome="true"]::before {
+  position: fixed;
+  z-index: -3;
+  opacity: 1;
+  background:
+    radial-gradient(ellipse at 50% 34%, #1b6a58aa, transparent 52%), #041614;
+}
+.exa-chat::after,
+.exa-chat[data-welcome="true"]::after {
+  display: none;
+}
+.chamber {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.1s;
+}
+.chamber[data-ready="true"] {
+  opacity: 1;
+}
+.chamber canvas {
+  display: block;
+}
+
+/* ---------- Where the light stands ---------- */
+.light-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.chamber[data-ready="true"] ~ * .light-slot > * {
+  visibility: hidden;
+}
+.light-slot[data-place="greeting"] {
+  width: clamp(190px, 33dvh, 330px);
+  aspect-ratio: 1;
+  margin: -14px auto 4px;
+}
+.light-slot[data-place="greeting"] .exa-halo {
+  margin: 0;
+}
+.light-slot[data-place="search"] {
+  width: 168px;
+  aspect-ratio: 1;
+}
+.light-slot[data-place="voice"] {
+  width: 46px;
+  height: 46px;
+  margin: -6px -2px;
+}
+.light-slot[data-place="side"] {
+  display: none;
+  position: absolute;
+  inset-inline-end: max(18px, calc((100vw - 775px) / 4 - 130px));
+  top: 50%;
+  translate: 0 -58%;
+  width: clamp(190px, calc((100vw - 830px) / 2), 320px);
+  aspect-ratio: 1;
+}
+@media (min-width: 1240px) {
+  .light-slot[data-place="side"] {
+    display: grid;
+  }
+  .chamber[data-ready="true"] ~ * .light-slot[data-place="voice"] > * {
+    visibility: visible;
+  }
+  .light-slot[data-place="voice"] {
+    width: 31px;
+    height: 31px;
+    margin: 0;
+  }
+}
+
+/* ---------- Greeting ---------- */
+.chat-main .message-scroll .exa-intro {
+  width: min(100%, 900px);
+  transform-style: preserve-3d;
+}
+.message-scroll .exa-intro h1,
+.exa-intro h1 bdi {
+  color: #fbf3dd;
+}
+.message-scroll .exa-intro h1 {
+  letter-spacing: -0.045em;
+  text-shadow: 0 2px 30px #02100ecc;
+}
+.exa-intro .idea-cards {
+  perspective: 1000px;
+  gap: 16px;
+  margin-top: 26px;
+}
+.exa-intro .idea-cards button {
+  --rx: 0deg;
+  --ry: 0deg;
+  --turn: 0deg;
+  --back: 0px;
+  position: relative;
+  border: 1px solid #a6e6cd2e;
+  background:
+    radial-gradient(
+      220px circle at var(--gx, 50%) var(--gy, 0%),
+      #f3cf8626,
+      transparent 70%
+    ),
+    linear-gradient(165deg, #17473ecc, #08231fd9);
+  box-shadow:
+    inset 0 1px #ffffff1f,
+    inset 0 -10px 22px -14px #000a,
+    0 26px 40px -22px #000c;
+  backdrop-filter: blur(9px);
+  transform-style: preserve-3d;
+  transform: translateZ(var(--back))
+    rotateX(var(--rx)) rotateY(calc(var(--turn) + var(--ry)));
+  transition:
+    transform 0.35s var(--ease),
+    border-color 0.3s;
+}
+.exa-intro .idea-cards button > * {
+  transform: translateZ(26px);
+}
+.exa-intro .idea-cards button > span {
+  background: #f3cf861f;
+  color: var(--gold);
+  transform: translateZ(44px);
+}
+.exa-intro .idea-cards button:hover {
+  --back: 34px;
+  border-color: #f3cf8699;
+}
+@media (min-width: 761px) {
+  .exa-intro .idea-cards button:first-child {
+    --turn: 17deg;
+  }
+  .exa-intro .idea-cards button:nth-child(3) {
+    --turn: -17deg;
+  }
+  .exa-intro .idea-cards button:nth-child(2) {
+    --back: -34px;
+  }
+  .exa-intro .idea-cards button:nth-child(2):hover {
+    --back: 26px;
+  }
+  .exa-intro .idea-cards:dir(rtl) button:first-child {
+    --turn: -17deg;
+  }
+  .exa-intro .idea-cards:dir(rtl) button:nth-child(3) {
+    --turn: 17deg;
+  }
+}
+
+/* ---------- Conversation ---------- */
+.exa-chat .chat-turns {
+  perspective: 1200px;
+}
+.exa-chat .ask-row .user-message {
+  border: 1px solid #f3cf8640;
+  border-radius: 22px 22px 6px 22px;
+  background: linear-gradient(160deg, #e9c47a, #bd8f43);
+  color: #1d1304;
+  font-weight: 560;
+  box-shadow:
+    inset 0 1px #fff8,
+    inset 0 -3px #80571a59,
+    0 16px 26px -14px #000c;
+}
+.exa-chat .ask-row:dir(rtl) .user-message {
+  border-radius: 22px 22px 22px 6px;
+}
+.exa-chat .answer-claim {
+  position: relative;
+  margin-block: 12px;
+  padding: 16px 19px 13px;
+  border: 1px solid #a6e6cd24;
+  border-radius: 20px;
+  background: linear-gradient(170deg, #124038cf, #09251fe0);
+  box-shadow:
+    inset 0 1px #ffffff1a,
+    inset 0 -2px #0005,
+    0 20px 34px -24px #000;
+  backdrop-filter: blur(10px);
+}
+.exa-chat .answer-claim > p {
+  margin-top: 0;
+}
+.exa-chat .assistant-label {
+  position: relative;
+  z-index: 1;
+}
+.exa-chat .citation-tags button {
+  background: #f3cf8617;
+  color: #f7dca3;
+  border-color: #f3cf8638;
+  transition:
+    transform 0.3s var(--ease),
+    background 0.2s,
+    border-color 0.2s;
+}
+.exa-chat .citation-tags button:hover {
+  background: #f3cf8630;
+  border-color: var(--gold);
+  transform: perspective(300px) translateZ(14px) rotateX(-9deg);
+}
+.exa-chat .citation-tags button sup {
+  background: var(--gold);
+  color: #2a1c05;
+}
+.exa-chat .source-fold {
+  background: #0a2923b8;
+  border-color: #a6e6cd24;
+  backdrop-filter: blur(10px);
+}
+.exa-chat .source-fold[open] .chat-source-cards {
+  perspective: 1000px;
+}
+.exa-chat .chat-source-cards > div {
+  transform-origin: 50% 0;
+}
+.exa-chat .chat-turn .followups button {
+  background: #0d312ac7;
+  border-color: #a6e6cd33;
+  box-shadow:
+    inset 0 1px #ffffff14,
+    0 10px 18px -12px #000;
+  transition:
+    transform 0.3s var(--ease),
+    border-color 0.2s;
+}
+.exa-chat .chat-turn .followups button:hover {
+  transform: perspective(400px) translateZ(16px) rotateX(-7deg);
+  border-color: var(--gold);
+}
+.exa-chat .chat-loading {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  margin-inline: auto;
+  padding-block: 4px 20px;
+  text-align: center;
+  color: #f7e6bd;
+}
+.exa-chat .passage-card {
+  background: #0c2c26d9;
+}
+
+/* ---------- Composer: a slab of glass ---------- */
+.exa-chat .composer-wrap {
+  perspective: 900px;
+}
+.exa-chat .composer-wrap form.composer {
+  background: linear-gradient(180deg, #17453cd6, #0a2a24eb);
+  border: 1px solid #a6e6cd3d;
+  backdrop-filter: blur(18px) saturate(140%);
+  transform: rotateX(7deg);
+  transform-origin: 50% 100%;
+  box-shadow:
+    inset 0 1px #ffffff2e,
+    0 5px 0 #061d19,
+    0 6px 0 #a6e6cd1f,
+    0 30px 44px -18px #000d;
+  transition:
+    transform 0.45s var(--ease),
+    border-color 0.3s,
+    box-shadow 0.45s;
+}
+.exa-chat .composer-wrap form.composer:focus-within {
+  transform: rotateX(0deg) translateY(-3px);
+  border-color: #f3cf8699;
+  box-shadow:
+    inset 0 1px #ffffff3d,
+    0 6px 0 #071f1a,
+    0 7px 0 #f3cf8640,
+    0 36px 50px -18px #000,
+    0 0 44px -10px #f3cf8642;
+}
+.exa-chat form.composer .send-button {
+  background: linear-gradient(160deg, #ffe3a3, #cf9c49);
+  color: #241702;
+  box-shadow:
+    inset 0 1px #fff9,
+    0 4px 0 #7d5a20,
+    0 9px 16px -4px #000a;
+  transition:
+    transform 0.16s,
+    box-shadow 0.16s,
+    opacity 0.28s;
+}
+.exa-chat form.composer .send-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.exa-chat form.composer .send-button:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 1px #fff9,
+    0 0 0 #7d5a20;
+}
+.exa-chat .chat-toolbar .button:last-child {
+  background: var(--gold);
+  color: #241702;
+}
+.exa-chat .chat-toolbar .button {
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+}
+body:has(.exa-chat) .mobile-dock {
+  background: #06201cf2;
+  border-color: #a6e6cd24;
+}
+@media (max-width: 760px) {
+  .light-slot[data-place="greeting"] {
+    width: clamp(132px, 27dvh, 236px);
+  }
+  .light-slot[data-place="search"] {
+    width: 148px;
+  }
+  .exa-intro .idea-cards {
+    gap: 9px;
+    margin-top: 16px;
+  }
+  .exa-intro .idea-cards button > * {
+    transform: translateZ(12px);
+  }
+  .exa-chat .answer-claim {
+    padding: 14px 15px 11px;
+  }
+}
+@media (max-height: 560px) {
+  .light-slot[data-place="greeting"] {
+    width: 92px;
+    margin-block: 0;
+  }
+}
+
+/* ---------- Arrivals ---------- */
+@keyframes ch-fold-in {
+  from {
+    opacity: 0;
+    transform: rotateX(-74deg) translateZ(-60px);
+  }
+}
+@keyframes ch-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 110px, -180px) rotateX(52deg);
+  }
+}
+@keyframes ch-deal {
+  from {
+    opacity: 0;
+    transform: translateZ(-420px) rotateX(-38deg) rotateY(calc(var(--turn) * 3));
+  }
+}
+@keyframes ch-flip {
+  from {
+    opacity: 0;
+    transform: perspective(300px) rotateY(-100deg);
+  }
+}
+@keyframes ch-word {
+  from {
+    opacity: 0;
+    transform: perspective(260px) translateY(0.5em) rotateX(-85deg);
+  }
+}
+@keyframes ch-recede {
+  to {
+    opacity: 0.1;
+    transform: translateZ(-170px) rotateX(24deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exa-chat[data-motion="true"] .idea-cards button {
+    animation: ch-deal 0.85s var(--ease) backwards;
+  }
+  .exa-chat[data-motion="true"] .idea-cards button:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+  .exa-chat[data-motion="true"] .idea-cards button:nth-child(3) {
+    animation-delay: 0.2s;
+  }
+  .exa-chat[data-motion="true"] .chat-turn:last-child .user-message {
+    transform-origin: 100% 100%;
+    animation: ch-rise 0.62s var(--ease) backwards;
+  }
+  .exa-chat[data-motion="true"] .chat-turn:last-child .answer-claim {
+    transform-origin: 50% 0;
+    animation: ch-fold-in 0.75s var(--ease) backwards;
+  }
+  .exa-chat[data-motion="true"] .chat-turn:last-child .answer-claim:nth-child(2) {
+    animation-delay: 0.22s;
+  }
+  .exa-chat[data-motion="true"] .chat-turn:last-child .answer-claim:nth-child(3) {
+    animation-delay: 0.44s;
+  }
+  .exa-chat[data-motion="true"] .citation-tags button {
+    animation: ch-flip 0.6s 0.7s var(--ease) backwards;
+  }
+  .exa-chat[data-motion="true"] .citation-tags button:nth-child(2) {
+    animation-delay: 0.8s;
+  }
+  .exa-chat[data-motion="true"] .reply-ink span {
+    display: inline-block;
+    white-space: pre;
+    transform-origin: 50% 100%;
+    animation-name: ch-word;
+    animation-duration: 0.5s;
+  }
+  .exa-chat[data-motion="true"] .source-fold[open] .chat-source-cards {
+    animation: none;
+  }
+  .exa-chat[data-motion="true"] .source-fold[open] .chat-source-cards > div {
+    animation: ch-fold-in 0.6s var(--ease) backwards;
+  }
+  .exa-chat[data-motion="true"]
+    .source-fold[open]
+    .chat-source-cards
+    > div:nth-child(n + 2) {
+    animation-delay: 0.1s;
+  }
+  .exa-chat[data-motion="true"]
+    .source-fold[open]
+    .chat-source-cards
+    > div:nth-child(n + 3) {
+    animation-delay: 0.2s;
+  }
+  /* Older messages lean back into the dome as they leave the top. */
+  @supports (animation-timeline: view()) {
+    .exa-chat[data-motion="true"] .chat-turn:not(:last-child) {
+      transform-origin: 50% 100%;
+      animation: ch-recede linear both;
+      animation-timeline: view();
+      animation-range: exit 30% exit 100%;
+    }
+  }
+}
+@media (forced-colors: active) {
+  .chamber {
+    display: none;
+  }
+}
+
+/* While the light is out searching, the name keeps its still mark. */
+.message-scroll:has(.light-slot[data-place="search"])
+  .light-slot[data-place="voice"]
+  > * {
+  visibility: visible !important;
+}
+
+@media (min-width: 381px) and (max-width: 1100px) {
+  .site-header .language-picker .choice {
+    width: auto;
+    min-width: 92px;
+  }
+}
