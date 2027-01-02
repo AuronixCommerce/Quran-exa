@@ -121,16 +121,15 @@ export async function readEvents(stream: ReadableStream<Uint8Array>) {
         const event = JSON.parse(line.slice(5).trim());
         if (event.type === "token" && typeof event.token === "string")
           body += event.token;
+        // The assistant sometimes reaches for a tool we never offered. Asking
+        // again usually gives plain text; an explicit error does not.
         if (
-          [
-            "customer_action",
-            "error",
-            "artifact",
-            "file_request",
-            "web_search",
-          ].includes(event.type) ||
-          body.length > 32000
+          ["customer_action", "artifact", "file_request", "web_search"].includes(
+            event.type,
+          )
         )
+          throw new TemporaryFailure("AIO tool request: " + event.type);
+        if (event.type === "error" || body.length > 32000)
           throw Error("Unsupported AIO output");
         if (event.type === "message_complete" && body.trim())
           return body.trim();

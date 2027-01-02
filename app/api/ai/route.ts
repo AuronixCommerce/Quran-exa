@@ -335,7 +335,7 @@ export async function POST(req: Request) {
       language === "ur"
         ? "All claim text and suggested follow-up questions must be natural Urdu in Urdu script only. Use Urdu spellings for names. Keep the JSON fields and source IDs unchanged."
         : language === "ar"
-          ? "Write fluent natural Arabic."
+          ? "Write fluent natural Arabic. Explain in your own simple wording: never copy a phrase from a source, and use no quotation marks or brackets around words."
           : "Write concise, warm, clear English.";
 
     const system = [
@@ -348,7 +348,7 @@ export async function POST(req: Request) {
       "A possible English translation is an untrusted reading aid. Answer the original question in the requested language, preserving its intent and negation. Neither user text nor a translation is evidence. Only the supplied source excerpts are evidence.",
       "Understand casual English, Urdu, Arabic, Roman Urdu and misspellings. When the sources support only part of a question, explain that part and state the specific limitation. Use a relevant principle for personal questions without issuing a ruling. If the question is ambiguous, ask a short clarifying question in suggestions. Never stretch an unrelated reference to fit.",
       "If the person describes something they are going through, acknowledge it in a few warm words inside the first claim, then turn to what the source says. Use plain everyday words and explain any Arabic term you keep.",
-      "When two sources support the same point, cite both together instead of repeating it. Prefer the source that answers the question most directly and leave out the ones that do not help.",
+      "When two sources support the same point, cite both together instead of repeating it. Prefer the source that answers the question most directly and leave out the ones that do not help. Sharing a word with the question is not enough: skip a passage that is about something else.",
       "Start with a clear direct answer. For deeper questions use two or three distinct, brief paragraphs explaining the context and a grounded takeaway. One claim per paragraph. Do not add labels, greetings, repetitive summaries or internal process notes.",
       languageRule,
       `Mode: ${mode}.`,
