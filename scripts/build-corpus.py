@@ -13,9 +13,10 @@ def norm(s):
  s=re.sub('[\u0300-\u036f\u064b-\u065f\u0670\u06d6-\u06ed]','',unicodedata.normalize('NFKD',s.lower()));return s.translate(str.maketrans('إأآٱىیکةہھؤئ','ااااييكهههءء'))
 def words(s):return set(re.findall(r'[^\W_]{2,}',norm(s),re.UNICODE))
 stop=set('the and for that this with from was were his him her she have has had not but you your are who what which when then they their them said all ibn bin upon عن من في أن ان قال على إلى لا ما هو هذا يا بن الله صلى وسلم عليه إني كان وقد کہ کے کی کا اور میں سے ہے ہیں کو نے پر یہ وہ بھی ایک'.split())
-postings=collections.defaultdict(list);sourceids=[];inventory=[];catalog=[];translation_mismatches=[]
+postings=collections.defaultdict(list);sourceids=[];lengths=[];inventory=[];catalog=[];translation_mismatches=[]
 def add_index(s):
  idx=len(sourceids);sourceids.append(s['id']);content=' '.join(str(s.get(k,'')) for k in ['title','arabic','en','ur','book','narrator']);
+ body=' '.join(str(s.get(k,'')) for k in ['en'] if s.get(k)) or str(s.get('ur','') or s.get('arabic',''));lengths.append(len(body.split()))
  for word in words(content)-stop:
   if len(word)<=42:postings[word].append(idx)
 def text(s):return html.unescape(re.sub('<[^>]+>','',s or ''))
@@ -59,7 +60,7 @@ for slug,lang,name,source in [('ar-tafsir-muyassar','ar','التفسير الم�
    if list(mapping.values()).count(key)==1:add_index(s)
   write(Path(f'tafsir/{slug}/{file.name}'),{'texts':unique,'ayahs':mapping})
  inventory.append({'slug':slug,'language':lang,'name':name,'source':source,'count':total})
-write(Path('catalog.json'),catalog);write(Path('tafsirs.json'),inventory);write(Path('search/ids.json'),sourceids)
+write(Path('catalog.json'),catalog);write(Path('tafsirs.json'),inventory);write(Path('search/ids.json'),sourceids);write(Path('search/lengths.json'),lengths)
 shards=collections.defaultdict(dict)
 for word,ids in postings.items():
  # An entire chapter-size result set for a common word has no discriminative retrieval value.

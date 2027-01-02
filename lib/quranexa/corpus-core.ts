@@ -1,7 +1,7 @@
 import {readCommentary} from './tafsir-reader';
 import {Source,Locale} from './types';
 import {searchSources,verseSource,retrieve,duas,hadith} from './sources';
-import {concepts,spellings,stem,tokens} from './rank';
+import {concepts,normalize,spellings,stem,tokens} from './rank';
 import catalog from '@/data/catalog.json';
 import tafsirEditions from '@/data/tafsirs.json';
 import kalmas from '@/data/kalmas.json';
@@ -23,21 +23,37 @@ async function deep(query:string,kind:string,limit:number):Promise<Source[]>{
  const ideas=concepts(query);if(!ideas.length)return [];
  const forms=ideas.map(spellings);
  const numbers=[...new Set(forms.flat().map(shard))];
- const [ids,...loaded]=await Promise.all([reader<string[]>('search/ids.json'),...numbers.map(n=>reader<Record<string,number[]>>(`search/${n}.json`))]);
+ const [ids,lengths,...loaded]=await Promise.all([reader<string[]>('search/ids.json'),reader<number[]>('search/lengths.json'),...numbers.map(n=>reader<Record<string,number[]>>(`search/${n}.json`))]);
  if(!ids)return [];
  const shards=new Map(numbers.map((n,i)=>[n,loaded[i]]));
  const scores=new Map<number,{score:number;matched:number}>();
- for(const words of forms){const docs=new Set<number>();for(const word of words)for(const id of shards.get(shard(word))?.[word]||[])docs.add(id);if(!docs.size)continue;const idf=Math.log(1+ids.length/docs.size);for(const id of docs){if(!ids[id])continue;const row=scores.get(id)||{score:0,matched:0};row.score+=idf;row.matched++;scores.set(id,row);}}
+ const weights=forms.map(words=>{const docs=new Set<number>();for(const word of words)for(const id of shards.get(shard(word))?.[word]||[])docs.add(id);const idf=docs.size?Math.log(1+ids.length/docs.size):0;for(const id of docs){if(!ids[id])continue;const row=scores.get(id)||{score:0,matched:0};row.score+=idf;row.matched++;scores.set(id,row);}return idf;});
  const wanted=(id:string)=>kind==='all'?id.startsWith('hadith:'):id.startsWith(kind+':');
  const need=ideas.length>3?2:1;
+ // The index stores which records hold a word, not how often. Short records
+ // are likelier to be about it, so they go first into the closer reading below.
  const best=[...scores].filter(([id,row])=>wanted(ids[id])&&row.matched>=need)
-  .map(([id,row])=>({id:ids[id],score:row.score*(.5+.5*row.matched/ideas.length)*(/^hadith:(?:bukhari|muslim):/.test(ids[id])?1.08:1)}))
-  .sort((x,y)=>y.score-x.score).slice(0,Math.min(60,Math.max(24,limit*2)));
- const rows=(await Promise.all(best.map(async row=>({row,record:await source(row.id)})))).filter((x):x is {row:typeof best[number];record:Source}=>!!x.record);
- // A short narration that is about the question beats a long one that mentions it.
+  .map(([id,row])=>({id:ids[id],score:row.score*(.5+.5*row.matched/ideas.length)/(.55+.45*Math.max(25,lengths?.[id]??90)/90)}))
+  .sort((x,y)=>y.score-x.score).slice(0,Math.min(90,Math.max(60,limit*3)));
+ const records=(await Promise.all(best.map(row=>source(row.id)))).filter((x):x is Source=>!!x);
  const stems=ideas.map(idea=>new Set(idea.stems));
- return rows.map(({row,record})=>{const words=tokens([record.en,record.ur,record.arabic].filter(Boolean).join(' ')).map(stem);let hits=0;for(const word of words)if(stems.some(set=>set.has(word)))hits++;const density=hits/Math.sqrt(words.length+40);return {record,score:row.score*(.7+Math.min(1,density))};})
-  .sort((x,y)=>y.score-x.score).map(x=>x.record).slice(0,limit);
+ const seen=new Set<string>();
+ return records.map(record=>{
+  const text=record.en||record.ur||record.arabic,words=tokens(text).map(stem);
+  const title=new Set(tokens(record.book||'').map(stem));
+  // What the Prophet said usually follows "said"; a match there is the point
+  // of the narration, not a detail of its setting.
+  let value=0,matched=0;
+  stems.forEach((set,i)=>{let count=0,early=false;words.forEach((word,at)=>{if(set.has(word)){count++;if(at<60)early=true;}});
+   const other=count?0:tokens([record.ur,record.arabic].filter(Boolean).join(' ')).some(word=>set.has(stem(word)))?1:0;
+   const titled=[...set].some(word=>title.has(word));if(!count&&!other&&!titled)return;matched++;
+   const n=count||other*.8;value+=weights[i]*((n*2.2)/(n+1.2*(.35+.65*words.length/95))*(early?1.12:1)+(titled?.55:0));});
+  const col=record.collection;
+  return {record,score:value*(.5+.5*matched/ideas.length)*(col==='bukhari'||col==='muslim'?1.07:1)*(words.length<14?.6:1)};})
+  .sort((x,y)=>y.score-x.score)
+  // The same narration is often recorded twice in one collection.
+  .filter(({record})=>{const key=normalize(record.en||record.arabic||record.ur||'').replace(/^narrated [^:]{2,60}:/,'').replace(/[^a-z\u0600-\u06ff]/g,'').slice(0,90);if(seen.has(key))return false;seen.add(key);return true;})
+  .map(x=>x.record).slice(0,limit);
 }
 async function search(query:string,kind='all',limit=60):Promise<Source[]>{
  const exact=query.trim().match(/^(?:(?:sahih|sunan|jami)\s+)?(?:al[- ]?|at[- ]?|an[- ]?|abu |abi |ibn )?(bukhari|muslim|abudawud|dawud|dawood|tirmidhi|tirmizi|nasai|ibnmajah|majah)[\s:#]+(?:(?:hadith|no\.?|number)\s*)?(\d+(?:\.\d+)?)$/i);

@@ -202,6 +202,16 @@ const themes: [RegExp, string[]][] = [
   [/\b(?:hopeless\w*|despair\w*|mayoo?si?|mayus)\b|مایوس|قنوط/i, ["39:53", "12:87", "94:5", "15:56"]],
   [/\b(?:halal food|food laws?|pork|swine|khinzir|suwar)\b|خنزیر|خنزير/i, ["5:3", "2:173", "16:115"]],
 ];
+// Narrations people usually mean by these topics. Retrieval hints only, and
+// checked against the installed text like every other reference.
+const narrations: [RegExp, string[]][] = [
+  [/\b(?:anger|angry|temper|gh?us+[ae]h?|gh?ussay)\b|غصہ|غصے|غضب/i, ["hadith:bukhari:6116", "hadith:bukhari:6114"]],
+  [/\b(?:good (?:character|manners)|akhla+q)\b|اخلاق|حسن الخلق/i, ["hadith:bukhari:6035"]],
+  [/\b(?:neighbou?rs?|pad?r?osi|hamsay[ae])\b|پڑوسی|ہمسای|الجار/i, ["hadith:bukhari:6014", "hadith:bukhari:6016"]],
+  [/\bwhat (?:you|he) (?:love|like)s? for (?:your|him)self\b/i, ["hadith:bukhari:13"]],
+];
+export const narrationHints = (question: string) =>
+  narrations.filter(([p]) => p.test(question)).flatMap(([, ids]) => ids).slice(0, 3);
 export function searchPlan(question: string) {
   const raw = question
     .replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) % 16))

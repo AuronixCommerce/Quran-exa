@@ -1,5 +1,5 @@
 import type { Locale, Source } from "./types";
-import { searchPlan } from "./intent";
+import { narrationHints, searchPlan } from "./intent";
 import { localTerms } from "./understand";
 import { namedReference } from "./reference";
 import { verseSource } from "./sources";
@@ -82,7 +82,11 @@ export async function gather(
   const narrations = kind !== "tafsir";
   const [notes, records, niyyah, q1, q2, h1, h2, byTerm, t1] = await Promise.all([
     commentary,
-    Promise.all(candidates.map((id) => library.source(id))),
+    Promise.all(
+      [...new Set([...narrationHints(question + " " + meaning), ...candidates])].map((id) =>
+        library.source(id),
+      ),
+    ),
     intention && kind !== "tafsir" ? library.source("hadith:bukhari:1") : null,
     quran ? find(question, "quran", 8) : [],
     quran ? find(meaning, "quran", 8) : [],
